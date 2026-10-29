@@ -9,6 +9,8 @@ _bmad/render/*
 !.env.example
 
 # Python
+*.egg-info/
+.pytest_cache/
 __pycache__/
 *.py[cod]
 *$py.class
