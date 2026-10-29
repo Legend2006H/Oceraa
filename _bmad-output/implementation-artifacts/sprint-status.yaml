@@ -1,0 +1,78 @@
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created, ready for development
+#   - in-progress: Developer actively working on implementation
+#   - review: Implementation complete, ready for review
+#   - done: Story completed
+
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+
+# Action Item Status:
+#   - open: Committed during a retrospective, not yet addressed
+#   - in-progress: Actively being worked on
+#   - done: Completed
+
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when its first story starts (via build's sprint sync)
+# - Stories can be worked in parallel if team capacity allows
+# - Developer typically creates the next story after the previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+# - Retrospective appends its action items to action_items; the status view surfaces open ones
+generated: 10-29-2026 18:17
+last_updated: 10-29-2026 18:17
+project: oceraa
+project_key: NOKEY
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+development_status:
+  epic-1: backlog
+  1-1-docker-compose-local-environment-database-migration-scaffold: 
+    ready-for-dev
+  1-2-multi-tenant-rbac-jwt-authentication: backlog
+  epic-1-retrospective: optional
+
+  epic-2: backlog
+  2-1-course-creation-student-csv-roster-ingestion: backlog
+  2-2-assessment-multi-criteria-rubric-builder-with-outcome-tags: backlog
+  epic-2-retrospective: optional
+
+  epic-3: backlog
+  3-1-chunked-batch-pdf-s3-upload-with-pre-flight-quality-check: backlog
+  3-2-asynchronous-booklet-segmentation-ingestion-triage-screen: backlog
+  epic-3-retrospective: optional
+
+  epic-4: backlog
+  4-1-abstract-model-gateway-adapter-rate-limited-worker-queue: backlog
+  4-2-question-chunked-rubric-prompting-with-bounding-box-evidence: backlog
+  4-3-deterministic-arithmetic-clamping-diagram-fallback-flagging: backlog
+  epic-4-retrospective: optional
+
+  epic-5: backlog
+  5-1-split-screen-evaluation-workbench-with-synchronized-pdf-high: backlog
+  5-2-single-click-overrides-keyboard-shortcuts-immutable-audit-lo: backlog
+  5-3-batch-finalization-provisional-to-approved-state-transition: backlog
+  epic-5-retrospective: optional
+
+  epic-6: backlog
+  6-1-student-secure-result-access-via-college-email-otp-magic-lin: backlog
+  6-2-question-wise-marksheet-evidence-viewer-mobile-first: backlog
+  6-3-5-day-clarification-inquiry-submission-teacher-inbox: backlog
+  epic-6-retrospective: optional
+
+  epic-7: backlog
+  7-1-automated-nba-naac-course-outcome-co-excel-export-engine: backlog
+  7-2-question-difficulty-cohort-misconception-analytics-dashboard: backlog
+  epic-7-retrospective: optional
+
+  epic-8: backlog
+  epic-8-retrospective: optional
