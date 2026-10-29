@@ -1,0 +1,186 @@
+- id: "1-1"
+  title: "Docker Compose Local Environment & Database Migration Scaffold"
+  description: >-
+    Set up reproducible containerized stack with PostgreSQL 16, Redis 7, MinIO,
+    and FastAPI health-check endpoint alongside Alembic migration scaffold.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Follow modular monolith architecture; multi-tenant anchor table institutions
+    with id, name, code; return healthy on GET /api/v1/health.
+
+- id: "1-2"
+  title: "Multi-Tenant RBAC & JWT Authentication"
+  description: >-
+    Implement multi-tenant user authentication, password hashing, and role-based
+    access control with JWT tokens.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Enforce INSTITUTION_ADMIN, TEACHER, and STUDENT roles; implement
+    get_current_active_user dependency with institution_id tenant isolation on all protected routes.
+
+- id: "2-1"
+  title: "Course Creation & Student CSV Roster Ingestion"
+  description: >-
+    Enable teachers to create courses and bulk-import student rosters via CSV
+    with validation and duplicate detection.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Endpoints POST /api/v1/courses and POST /api/v1/courses/{id}/students/import-csv;
+    validate Roll_Number, Full_Name, Email format and prevent duplicate roll numbers within course.
+
+- id: "2-2"
+  title: "Assessment & Multi-Criteria Rubric Builder with Outcome Tags"
+  description: >-
+    Allow teachers to configure assessments with questions, criteria mark splits,
+    Bloom taxonomy levels, and NBA CO tags.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Enforce deterministic validation where sum of criterion marks strictly equals
+    question.max_marks; associate Bloom levels (L1-L6) and CO tags (CO1-CO6) per question.
+
+- id: "3-1"
+  title: "Chunked Batch PDF S3 Upload with Pre-Flight Quality Check"
+  description: >-
+    Provide high-volume PDF upload to private S3 storage with pre-flight resolution,
+    page count, and legibility validation.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Chunked upload to S3 private bucket under institution/assessment prefix;
+    pre-flight check with PyMuPDF for minimum 150 DPI and encryption rejection; return job_id in 202 Accepted.
+
+- id: "3-2"
+  title: "Asynchronous Booklet Segmentation & Ingestion Triage Screen"
+  description: >-
+    Split uploaded multi-page batch PDFs into student booklets and provide visual
+    triage for misaligned or flagged pages.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Background worker splits batch into 4-page booklets; flag irregular page counts
+    or unreadable roll numbers as FLAGGED_UNREADABLE; provide triage API for visual realignment.
+
+- id: "4-1"
+  title: "Abstract Model Gateway Adapter & Rate-Limited Worker Queue"
+  description: >-
+    Implement model-agnostic LLM gateway with Zero-Data-Retention and rate-limited
+    worker queue with exponential backoff.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Abstract base class LLMProvider using LiteLLM with enterprise ZDR; throttle worker
+    queue to 50 req/min with exponential backoff on HTTP 429.
+
+- id: "4-2"
+  title: "Question-Chunked Rubric Prompting with Bounding-Box Evidence"
+  description: >-
+    Extract question crops and prompt vision LLM for structured provisional evaluations
+    citing verbatim quotes and bounding boxes.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Never send whole 30-page booklets in one prompt (AD-2); evaluate per-question snippet;
+    enforce JSON output with criterion_id, awarded_marks, evidence_quote, reasoning; strip student PII before dispatch.
+
+- id: "4-3"
+  title: "Deterministic Arithmetic Clamping & Diagram Fallback Flagging"
+  description: >-
+    Enforce Python arithmetic boundaries on LLM mark suggestions and flag hand-drawn
+    diagrams or low confidence for teacher review.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Use Python decimal.Decimal to clamp awarded marks to [0, max_marks]; if hand-drawn diagram
+    detected or confidence < 70%, set requires_manual_review = true and leave marks unassigned.
+
+- id: "5-1"
+  title: "Split-Screen Evaluation Workbench with Synchronized PDF Highlighting"
+  description: >-
+    Build desktop split-screen workbench displaying scanned answer paper alongside
+    interactive rubric copilot with region highlighting.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    React + Vite desktop split-screen layout (55% PDF viewport / 45% rubric card);
+    synchronized bounding box highlights on evidence click; sub-100ms zoom/pan/page flip.
+
+- id: "5-2"
+  title: "Single-Click Overrides, Keyboard Shortcuts & Immutable Audit Logging"
+  description: >-
+    Provide keyboard-driven grading navigation and record all mark modifications
+    in an immutable append-only audit log.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Keyboard shortcuts: Space approves, Tab navigates criteria, 0-9 inputs marks, Right-Arrow advances booklet;
+    record every change in mark_revision_audits with previous_score, new_score, user_id.
+
+- id: "5-3"
+  title: "Batch Finalization & Provisional-to-Approved State Transition"
+  description: >-
+    Enable teachers to review class summary and transition assessment batches from
+    grading to approved publication state.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Block finalization if any booklet has unreviewed diagram flags or unassigned marks;
+    transition assessment status from GRADING to REVIEW_READY upon complete verification.
+
+- id: "6-1"
+  title: "Student Secure Result Access via College Email OTP Magic-Link"
+  description: >-
+    Allow students to sign in securely using one-time passcodes sent to college
+    email without permanent passwords.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Endpoints POST /api/v1/auth/student/request-otp and verify-otp; 6-digit cryptographic
+    OTP with 10-minute expiry; rate limit to 3 attempts; scope token to student's own booklets.
+
+- id: "6-2"
+  title: "Question-Wise Marksheet & Evidence Viewer (Mobile-First)"
+  description: >-
+    Provide mobile-first marksheet displaying teacher-approved scores and comments
+    with provisional AI notes completely scrubbed.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Mobile-responsive view (375px); show only teacher-approved scores and remarks;
+    strictly scrub all provisional AI tags and internal prompts.
+
+- id: "6-3"
+  title: "5-Day Clarification Inquiry Submission & Teacher Inbox"
+  description: >-
+    Provide structured 5-day post-publication clarification inquiry window for students
+    and resolution inbox for teachers.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Enforce max 2 questions per student within 5 calendar days of publication; provide
+    teacher inbox to accept (updating mark and audit log) or dismiss with explanation.
+
+- id: "7-1"
+  title: "Automated NBA/NAAC Course Outcome (CO) Excel Export Engine"
+  description: >-
+    Generate audit-ready Excel spreadsheets mapping assessment questions and scores
+    to Course Outcomes with attainment percentages.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Use openpyxl to generate .xlsx file with student mark roster, question-to-CO mapping,
+    and formula-calculated attainment against institutional threshold.
+
+- id: "7-2"
+  title: "Question Difficulty & Cohort Misconception Analytics Dashboard"
+  description: >-
+    Aggregate class scoring patterns to compute difficulty indices and cluster common
+    student misconceptions across questions.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Compute question averages, discrimination index, and cluster deduction rationales from
+    criterion evaluations without exposing student PII.
