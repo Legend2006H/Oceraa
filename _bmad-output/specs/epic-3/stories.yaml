@@ -1,0 +1,21 @@
+- id: "3-1"
+  title: "Chunked Batch PDF S3 Upload with Pre-Flight Quality Check"
+  description: >-
+    Provide high-volume PDF upload to private S3 storage with pre-flight resolution,
+    page count, and legibility validation.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Chunked upload to S3 private bucket under institution/assessment prefix;
+    pre-flight check with PyMuPDF for minimum 150 DPI and encryption rejection; return job_id in 202 Accepted.
+
+- id: "3-2"
+  title: "Asynchronous Booklet Segmentation & Ingestion Triage Screen"
+  description: >-
+    Split uploaded multi-page batch PDFs into student booklets and provide visual
+    triage for misaligned or flagged pages.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Background worker splits batch into 4-page booklets; flag irregular page counts
+    or unreadable roll numbers as FLAGGED_UNREADABLE; provide triage API for visual realignment.
