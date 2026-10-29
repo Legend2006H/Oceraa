@@ -35,14 +35,14 @@ project_key: NOKEY
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
 development_status:
-  epic-1: backlog
+  epic-1: done
   1-1-docker-compose-local-environment-database-migration-scaffold: done
-  1-2-multi-tenant-rbac-jwt-authentication: backlog
+  1-2-multi-tenant-rbac-jwt-authentication: done
   epic-1-retrospective: optional
 
-  epic-2: backlog
-  2-1-course-creation-student-csv-roster-ingestion: backlog
-  2-2-assessment-multi-criteria-rubric-builder-with-outcome-tags: backlog
+  epic-2: done
+  2-1-course-creation-student-csv-roster-ingestion: done
+  2-2-assessment-multi-criteria-rubric-builder-with-outcome-tags: done
   epic-2-retrospective: optional
 
   epic-3: backlog
