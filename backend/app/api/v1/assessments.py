@@ -1,0 +1,225 @@
+import uuid
+from typing import List
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, selectinload
+
+from app.api.deps import get_current_active_user, get_db, require_role
+from app.models.assessment import Assessment, AssessmentStatus, Question, RubricCriteria
+from app.models.course import Course
+from app.models.user import User, UserRole
+from app.schemas.assessment import (
+    AssessmentCreate,
+    AssessmentRead,
+    BloomsLevel,
+    CourseOutcomeTag,
+)
+
+router = APIRouter()
+
+
+@router.post("", response_model=AssessmentRead, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=AssessmentRead, status_code=status.HTTP_201_CREATED, include_in_schema=False)
+def create_assessment(
+    assessment_in: AssessmentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    # 1. Fetch course
+    course = db.query(Course).filter(Course.id == assessment_in.course_id).first()
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found",
+        )
+
+    # 2. Multi-tenant boundary check
+    if course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # 3. RBAC & ownership check: must be assigned instructor or institution admin
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can create assessments",
+        )
+
+    try:
+        # 4. Create Assessment
+        assessment = Assessment(
+            course_id=assessment_in.course_id,
+            teacher_id=current_user.id,
+            title=assessment_in.title.strip(),
+            total_marks=assessment_in.total_marks,
+            status=AssessmentStatus.DRAFT.value,
+        )
+        db.add(assessment)
+        db.flush()
+
+        # 5. Create Questions and Rubric Criteria
+        for q_in in assessment_in.questions:
+            blooms_val = (
+                q_in.blooms_level.value
+                if isinstance(q_in.blooms_level, BloomsLevel)
+                else str(q_in.blooms_level)
+            )
+            co_val = (
+                q_in.co_tag.value
+                if isinstance(q_in.co_tag, CourseOutcomeTag)
+                else str(q_in.co_tag)
+            )
+            question = Question(
+                assessment_id=assessment.id,
+                question_number=q_in.question_number,
+                max_marks=q_in.max_marks,
+                co_tag=co_val,
+                blooms_level=blooms_val,
+                text_prompt=(
+                    (q_in.text_prompt.strip() or None)
+                    if q_in.text_prompt
+                    else None
+                ),
+            )
+            db.add(question)
+            db.flush()
+
+            for c_in in q_in.rubric_criteria:
+                criterion = RubricCriteria(
+                    question_id=question.id,
+                    criterion_order=c_in.criterion_order,
+                    description=c_in.description.strip(),
+                    marks=c_in.marks,
+                    accepted_alternatives=(
+                        (c_in.accepted_alternatives.strip() or None)
+                        if c_in.accepted_alternatives
+                        else None
+                    ),
+                )
+                db.add(criterion)
+
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Database integrity conflict while creating assessment",
+        )
+
+    # Re-fetch with eager loaded relationships
+    persisted_assessment = (
+        db.query(Assessment)
+        .options(
+            selectinload(Assessment.course),
+            selectinload(Assessment.questions).selectinload(Question.rubric_criteria),
+        )
+        .filter(Assessment.id == assessment.id)
+        .first()
+    )
+    return persisted_assessment
+
+
+@router.get("/{id}", response_model=AssessmentRead, status_code=status.HTTP_200_OK)
+@router.get("/{id}/", response_model=AssessmentRead, status_code=status.HTTP_200_OK, include_in_schema=False)
+def get_assessment(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    assessment = (
+        db.query(Assessment)
+        .options(
+            selectinload(Assessment.course),
+            selectinload(Assessment.questions).selectinload(Question.rubric_criteria),
+        )
+        .filter(Assessment.id == id)
+        .first()
+    )
+    if not assessment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found",
+        )
+
+    # Multi-tenant boundary check
+    if assessment.course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # Ownership check: course instructor or institution admin
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and assessment.course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can access assessment",
+        )
+
+    return assessment
+
+
+def get_course_assessments_helper(
+    course_id: uuid.UUID,
+    db: Session,
+    current_user: User,
+) -> List[Assessment]:
+    course = db.query(Course).filter(Course.id == course_id).first()
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found",
+        )
+
+    if course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can access assessments",
+        )
+
+    assessments = (
+        db.query(Assessment)
+        .options(
+            selectinload(Assessment.course),
+            selectinload(Assessment.questions).selectinload(Question.rubric_criteria),
+        )
+        .filter(Assessment.course_id == course_id)
+        .order_by(Assessment.created_at.desc())
+        .all()
+    )
+    return assessments

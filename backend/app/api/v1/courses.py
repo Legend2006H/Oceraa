@@ -9,6 +9,7 @@ from app.api.deps import get_current_active_user, get_db, require_role
 from app.models.course import Course
 from app.models.enrollment import Enrollment
 from app.models.user import User, UserRole
+from app.schemas.assessment import AssessmentRead
 from app.schemas.course import (
     CourseCreate,
     CourseRead,
@@ -361,3 +362,26 @@ async def import_course_roster_csv(
         enrolled_count=enrolled_count,
         status="success",
     )
+
+
+@router.get(
+    "/{course_id}/assessments",
+    response_model=List[AssessmentRead],
+    status_code=status.HTTP_200_OK,
+)
+@router.get(
+    "/{course_id}/assessments/",
+    response_model=List[AssessmentRead],
+    status_code=status.HTTP_200_OK,
+    include_in_schema=False,
+)
+def get_course_assessments(
+    course_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    from app.api.v1.assessments import get_course_assessments_helper
+
+    return get_course_assessments_helper(course_id, db, current_user)

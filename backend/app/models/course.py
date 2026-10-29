@@ -41,6 +41,7 @@ class Course(Base):
     institution = relationship("Institution", back_populates="courses")
     instructor = relationship("User", back_populates="taught_courses", foreign_keys=[instructor_id])
     enrollments = relationship("Enrollment", back_populates="course", cascade="all, delete-orphan")
+    assessments = relationship("Assessment", back_populates="course", cascade="all, delete-orphan")
 
     __table_args__ = (
         UniqueConstraint("institution_id", "code", name="uq_institution_course_code"),
