@@ -18,6 +18,7 @@ class Institution(Base):
     )
 
     users = relationship("User", back_populates="institution", cascade="all, delete-orphan")
+    courses = relationship("Course", back_populates="institution", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
         return f"<Institution(id={self.id}, code='{self.code}', name='{self.name}')>"
