@@ -1,0 +1,21 @@
+- id: "2-1"
+  title: "Course Creation & Student CSV Roster Ingestion"
+  description: >-
+    Enable teachers to create courses and bulk-import student rosters via CSV
+    with validation and duplicate detection.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Endpoints POST /api/v1/courses and POST /api/v1/courses/{id}/students/import-csv;
+    validate Roll_Number, Full_Name, Email format and prevent duplicate roll numbers within course.
+
+- id: "2-2"
+  title: "Assessment & Multi-Criteria Rubric Builder with Outcome Tags"
+  description: >-
+    Allow teachers to configure assessments with questions, criteria mark splits,
+    Bloom taxonomy levels, and NBA CO tags.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Enforce deterministic validation where sum of criterion marks strictly equals
+    question.max_marks; associate Bloom levels (L1-L6) and CO tags (CO1-CO6) per question.
