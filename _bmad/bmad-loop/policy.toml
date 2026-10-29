@@ -1,0 +1,16 @@
+[gates]
+mode = "none"
+
+[adapter]
+name = "antigravity"
+
+[adapter.review]
+name = "antigravity"
+
+[review]
+enabled = true
+trigger = "always"
+
+[scm]
+isolation = "worktree"
+merge_strategy = "squash"

@@ -1,0 +1,11 @@
+{
+  "bmad-loop": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "/home/hrush/.local/bin/bmad-loop relay Stop",
+        "timeout": 60
+      }
+    ]
+  }
+}
