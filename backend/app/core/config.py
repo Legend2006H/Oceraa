@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     S3_BUCKET: str = "oceraa-scans"
     S3_REGION: str = "ap-south-1"
 
+    # Security & JWT
+    SECRET_KEY: str = "oceraa-development-super-secret-key-change-in-production-min-32-chars"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
