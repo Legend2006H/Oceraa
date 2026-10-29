@@ -1,0 +1,21 @@
+- id: "1-1"
+  title: "Docker Compose Local Environment & Database Migration Scaffold"
+  description: >-
+    Set up reproducible containerized stack with PostgreSQL 16, Redis 7, MinIO,
+    and FastAPI health-check endpoint alongside Alembic migration scaffold.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Follow modular monolith architecture; multi-tenant anchor table institutions
+    with id, name, code; return healthy on GET /api/v1/health.
+
+- id: "1-2"
+  title: "Multi-Tenant RBAC & JWT Authentication"
+  description: >-
+    Implement multi-tenant user authentication, password hashing, and role-based
+    access control with JWT tokens.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Enforce INSTITUTION_ADMIN, TEACHER, and STUDENT roles; implement
+    get_current_active_user dependency with institution_id tenant isolation on all protected routes.
