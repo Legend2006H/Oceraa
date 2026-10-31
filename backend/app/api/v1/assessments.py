@@ -1,14 +1,16 @@
 import io
 import uuid
 from typing import List
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_active_user, get_db, require_role
 from app.core.config import settings
+from app.core.jobs import job_tracker
 from app.core.storage import upload_fileobj_to_s3
 from app.models.assessment import Assessment, AssessmentStatus, Question, RubricCriteria
+from app.models.booklet import Booklet, TriageStatus
 from app.models.course import Course
 from app.models.user import User, UserRole
 from app.schemas.assessment import (
@@ -17,8 +19,10 @@ from app.schemas.assessment import (
     BloomsLevel,
     CourseOutcomeTag,
 )
+from app.schemas.booklet import AssessmentTriageResponse
 from app.schemas.intake import ScanUploadResponse
 from app.services.intake_service import validate_pdf_preflight
+from app.services.segmentation_service import run_segmentation_task
 
 router = APIRouter()
 
@@ -186,6 +190,17 @@ def get_assessment(
 
 
 @router.post(
+    "/{id}/scans",
+    response_model=ScanUploadResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+@router.post(
+    "/{id}/scans/",
+    response_model=ScanUploadResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    include_in_schema=False,
+)
+@router.post(
     "/{id}/upload-scans",
     response_model=ScanUploadResponse,
     status_code=status.HTTP_202_ACCEPTED,
@@ -198,6 +213,7 @@ def get_assessment(
 )
 def upload_scans(
     id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(
@@ -270,12 +286,92 @@ def upload_scans(
     db.commit()
     db.refresh(assessment)
 
+    # 8. Register job and dispatch background segmentation
+    job_tracker.register_job(job_id, metadata={"assessment_id": str(assessment.id)})
+    background_tasks.add_task(
+        run_segmentation_task,
+        job_id=job_id,
+        assessment_id=assessment.id,
+        file_bytes=file_bytes,
+    )
+
     return ScanUploadResponse(
         job_id=job_id,
         status="ACCEPTED",
         assessment_id=assessment.id,
         total_pages=preflight.total_pages,
         s3_key=s3_key,
+    )
+
+
+@router.get("/{id}/triage", response_model=AssessmentTriageResponse)
+def get_assessment_triage(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    """
+    Returns triage summary and booklet items for an assessment.
+    Enforces multi-tenancy and RBAC (assigned instructor or institution admin).
+    """
+    assessment = (
+        db.query(Assessment)
+        .options(selectinload(Assessment.course))
+        .filter(Assessment.id == id)
+        .first()
+    )
+    if not assessment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found",
+        )
+
+    # Multi-tenant boundary check
+    if assessment.course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # RBAC check: course instructor or institution admin
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and assessment.course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can access assessments",
+        )
+
+    booklets = (
+        db.query(Booklet)
+        .options(selectinload(Booklet.student))
+        .filter(Booklet.assessment_id == id)
+        .order_by(Booklet.created_at.asc())
+        .all()
+    )
+
+    total_booklets = len(booklets)
+    flagged_count = sum(
+        1 for b in booklets if b.triage_status == TriageStatus.FLAGGED_UNREADABLE.value
+    )
+    ready_count = sum(
+        1 for b in booklets if b.triage_status == TriageStatus.READY.value
+    )
+
+    return AssessmentTriageResponse(
+        assessment_id=assessment.id,
+        total_booklets=total_booklets,
+        flagged_count=flagged_count,
+        ready_count=ready_count,
+        booklets=booklets,
     )
 
 

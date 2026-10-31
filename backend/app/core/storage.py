@@ -57,7 +57,8 @@ def upload_fileobj_to_s3(
     if bucket_name is None:
         bucket_name = settings.S3_BUCKET
 
-    ensure_bucket_exists(bucket_name)
+    if not ensure_bucket_exists(bucket_name):
+        raise ConnectionError(f"Could not connect to S3 or ensure bucket '{bucket_name}' exists")
 
     s3 = get_s3_client()
     transfer_config = TransferConfig(

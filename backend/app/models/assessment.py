@@ -58,6 +58,12 @@ class Assessment(Base):
         cascade="all, delete-orphan",
         order_by="Question.question_number",
     )
+    booklets = relationship(
+        "Booklet",
+        back_populates="assessment",
+        cascade="all, delete-orphan",
+        order_by="Booklet.created_at",
+    )
 
     @property
     def institution_id(self):
