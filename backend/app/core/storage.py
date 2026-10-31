@@ -1,7 +1,8 @@
 import logging
-from typing import Any
+from typing import Any, BinaryIO, Optional
 import boto3
 from botocore.client import Config
+from boto3.s3.transfer import TransferConfig
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -14,7 +15,7 @@ def get_s3_client() -> Any:
         aws_access_key_id=settings.S3_ACCESS_KEY,
         aws_secret_access_key=settings.S3_SECRET_KEY,
         region_name=settings.S3_REGION,
-        config=Config(signature_version="s3v4", connect_timeout=3, read_timeout=3),
+        config=Config(signature_version="s3v4", connect_timeout=3, read_timeout=30),
     )
 
 
@@ -28,7 +29,7 @@ def check_storage_connection() -> bool:
         return False
 
 
-def ensure_bucket_exists(bucket_name: str = None) -> bool:
+def ensure_bucket_exists(bucket_name: Optional[str] = None) -> bool:
     if bucket_name is None:
         bucket_name = settings.S3_BUCKET
     try:
@@ -41,3 +42,39 @@ def ensure_bucket_exists(bucket_name: str = None) -> bool:
     except Exception as exc:
         logger.warning(f"Failed to ensure bucket {bucket_name}: {exc}")
         return False
+
+
+def upload_fileobj_to_s3(
+    fileobj: BinaryIO,
+    s3_key: str,
+    bucket_name: Optional[str] = None,
+    content_type: str = "application/pdf",
+) -> str:
+    """
+    Streams and uploads a file-like object to S3/MinIO with chunking
+    and AES-256 server-side encryption.
+    """
+    if bucket_name is None:
+        bucket_name = settings.S3_BUCKET
+
+    ensure_bucket_exists(bucket_name)
+
+    s3 = get_s3_client()
+    transfer_config = TransferConfig(
+        multipart_threshold=5 * 1024 * 1024,
+        multipart_chunksize=5 * 1024 * 1024,
+        use_threads=True,
+    )
+    extra_args = {
+        "ServerSideEncryption": "AES256",
+        "ContentType": content_type,
+    }
+    s3.upload_fileobj(
+        Fileobj=fileobj,
+        Bucket=bucket_name,
+        Key=s3_key,
+        ExtraArgs=extra_args,
+        Config=transfer_config,
+    )
+    return s3_key
+

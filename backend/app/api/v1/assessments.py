@@ -1,10 +1,13 @@
+import io
 import uuid
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_active_user, get_db, require_role
+from app.core.config import settings
+from app.core.storage import upload_fileobj_to_s3
 from app.models.assessment import Assessment, AssessmentStatus, Question, RubricCriteria
 from app.models.course import Course
 from app.models.user import User, UserRole
@@ -14,6 +17,8 @@ from app.schemas.assessment import (
     BloomsLevel,
     CourseOutcomeTag,
 )
+from app.schemas.intake import ScanUploadResponse
+from app.services.intake_service import validate_pdf_preflight
 
 router = APIRouter()
 
@@ -178,6 +183,100 @@ def get_assessment(
         )
 
     return assessment
+
+
+@router.post(
+    "/{id}/upload-scans",
+    response_model=ScanUploadResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+@router.post(
+    "/{id}/upload-scans/",
+    response_model=ScanUploadResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    include_in_schema=False,
+)
+def upload_scans(
+    id: uuid.UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    # 1. Fetch assessment
+    assessment = (
+        db.query(Assessment)
+        .options(selectinload(Assessment.course))
+        .filter(Assessment.id == id)
+        .first()
+    )
+    if not assessment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found",
+        )
+
+    # 2. Multi-tenant boundary check
+    if assessment.course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # 3. RBAC & ownership check: course instructor or institution admin
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and assessment.course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can upload scans",
+        )
+
+    # 4. Status check: Reject upload if assessment is not DRAFT or INGESTING
+    if assessment.status not in (AssessmentStatus.DRAFT.value, AssessmentStatus.INGESTING.value):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot upload scans for assessment in '{assessment.status}' status (must be DRAFT or INGESTING)",
+        )
+
+    # 5. Read file content and run pre-flight quality checks
+    file_bytes = file.file.read()
+    preflight = validate_pdf_preflight(file_bytes)
+
+    # 6. Stream chunked upload to encrypted S3 storage under tenant-isolated prefix
+    job_id = uuid.uuid4()
+    s3_key = (
+        f"institutions/{assessment.course.institution_id}/"
+        f"assessments/{assessment.id}/batches/{job_id}.pdf"
+    )
+
+    upload_fileobj_to_s3(
+        fileobj=io.BytesIO(file_bytes),
+        s3_key=s3_key,
+        bucket_name=settings.S3_BUCKET,
+        content_type="application/pdf",
+    )
+
+    # 7. Update assessment status to INGESTING
+    assessment.status = AssessmentStatus.INGESTING.value
+    db.add(assessment)
+    db.commit()
+    db.refresh(assessment)
+
+    return ScanUploadResponse(
+        job_id=job_id,
+        status="ACCEPTED",
+        assessment_id=assessment.id,
+        total_pages=preflight.total_pages,
+        s3_key=s3_key,
+    )
 
 
 def get_course_assessments_helper(
