@@ -20,6 +20,7 @@ dependencies = [
     "bcrypt>=4.1.2",
     "python-multipart>=0.0.32",
     "pymupdf>=2.0",
+    "litellm>=1.30.0",
 ]
 
 [project.optional-dependencies]

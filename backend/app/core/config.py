@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
+    # AI Model Gateway & Evaluation
+    MODEL_PROVIDER: str = "gemini/gemini-1.5-pro"
+    EVALUATION_RATE_LIMIT_RPM: int = 50
+    LLM_RETRY_INITIAL_DELAY: float = 2.0
+    LLM_RETRY_MAX_DELAY: float = 30.0
+    LLM_RETRY_MAX_ATTEMPTS: int = 4
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
