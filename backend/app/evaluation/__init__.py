@@ -1,7 +1,15 @@
+from app.evaluation.chunked_evaluator import (
+    QuestionChunkEvaluator,
+    parse_llm_json_response,
+)
 from app.evaluation.gateway import (
     LiteLLMGateway,
     enforce_zdr_configuration,
     get_llm_provider,
+)
+from app.evaluation.pii import (
+    redact_pii_from_crop,
+    strip_student_pii,
 )
 from app.evaluation.provider import (
     InvalidPromptError,
@@ -11,6 +19,7 @@ from app.evaluation.provider import (
     RateLimitExceededError,
 )
 from app.evaluation.queue import RateLimitedEvaluationQueue
+from app.models.evaluation import ExtractedSegment, ProvisionalJudgment
 
 __all__ = [
     "LLMProvider",
@@ -22,4 +31,10 @@ __all__ = [
     "InvalidPromptError",
     "get_llm_provider",
     "enforce_zdr_configuration",
+    "QuestionChunkEvaluator",
+    "parse_llm_json_response",
+    "strip_student_pii",
+    "redact_pii_from_crop",
+    "ExtractedSegment",
+    "ProvisionalJudgment",
 ]
