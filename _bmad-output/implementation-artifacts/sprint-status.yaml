@@ -45,15 +45,15 @@ development_status:
   2-2-assessment-multi-criteria-rubric-builder-with-outcome-tags: done
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-chunked-batch-pdf-s3-upload-with-pre-flight-quality-check: backlog
-  3-2-asynchronous-booklet-segmentation-ingestion-triage-screen: backlog
+  epic-3: done
+  3-1-chunked-batch-pdf-s3-upload-with-pre-flight-quality-check: done
+  3-2-asynchronous-booklet-segmentation-ingestion-triage-screen: done
   epic-3-retrospective: optional
 
-  epic-4: backlog
-  4-1-abstract-model-gateway-adapter-rate-limited-worker-queue: backlog
-  4-2-question-chunked-rubric-prompting-with-bounding-box-evidence: backlog
-  4-3-deterministic-arithmetic-clamping-diagram-fallback-flagging: backlog
+  epic-4: done
+  4-1-abstract-model-gateway-adapter-rate-limited-worker-queue: done
+  4-2-question-chunked-rubric-prompting-with-bounding-box-evidence: done
+  4-3-deterministic-arithmetic-clamping-diagram-fallback-flagging: done
   epic-4-retrospective: optional
 
   epic-5: backlog
