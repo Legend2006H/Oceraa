@@ -1,0 +1,32 @@
+- id: "4-1"
+  title: "Abstract Model Gateway Adapter & Rate-Limited Worker Queue"
+  description: >-
+    Provide configurable LLM provider gateway with LiteLLM, rate-limiting, and
+    exponential backoff retries.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Implement abstract LLMProvider and LiteLLM gateway with ZDR; rate-limited worker queue
+    capped at 50 req/min with exponential backoff on HTTP 429; automated tests in tests/test_model_gateway.py.
+
+- id: "4-2"
+  title: "Question-Chunked Rubric Prompting with Bounding-Box Evidence"
+  description: >-
+    Evaluate isolated question answer crops against multi-criteria rubrics,
+    extracting structured JSON provisional judgments with verbatim text evidence quotes.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Implement question-chunked evaluator stripping student PII; populate extracted_segments and
+    provisional_judgments with structured JSON criterion scores and substring evidence checks; tests in tests/test_chunked_evaluator.py.
+
+- id: "4-3"
+  title: "Deterministic Arithmetic Clamping & Diagram Fallback Flagging"
+  description: >-
+    Enforce strict Python decimal score validation, boundary clamping, and diagram
+    fallback flagging for human review.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Validate 0 <= marks <= criterion.max_marks using decimal.Decimal; clamp out-of-bounds LLM marks;
+    flag hand-drawn diagrams or OCR confidence < 70% with requires_manual_review = true; tests in tests/test_arithmetic_validator.py.
