@@ -19,6 +19,17 @@ from app.evaluation.provider import (
     RateLimitExceededError,
 )
 from app.evaluation.queue import RateLimitedEvaluationQueue
+from app.evaluation.validator import (
+    ArithmeticValidator,
+    ClampedMarkResult,
+    InvalidMarkError,
+    ReviewFlagResult,
+    calculate_total_marks,
+    clamp_marks,
+    evaluate_review_flags,
+    to_decimal,
+    validate_and_clamp_marks,
+)
 from app.models.evaluation import ExtractedSegment, ProvisionalJudgment
 
 __all__ = [
@@ -37,4 +48,13 @@ __all__ = [
     "redact_pii_from_crop",
     "ExtractedSegment",
     "ProvisionalJudgment",
+    "ArithmeticValidator",
+    "ClampedMarkResult",
+    "ReviewFlagResult",
+    "InvalidMarkError",
+    "to_decimal",
+    "clamp_marks",
+    "validate_and_clamp_marks",
+    "calculate_total_marks",
+    "evaluate_review_flags",
 ]

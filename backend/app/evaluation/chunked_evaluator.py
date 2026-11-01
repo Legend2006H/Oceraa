@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.evaluation.gateway import get_llm_provider
 from app.evaluation.pii import redact_pii_from_crop, strip_student_pii
 from app.evaluation.provider import LLMProvider, ModelGatewayError
+from app.evaluation.validator import ArithmeticValidator
 from app.models.assessment import Question, RubricCriteria
 from app.models.booklet import Booklet
 from app.models.evaluation import ExtractedSegment, ProvisionalJudgment
@@ -388,6 +389,15 @@ class QuestionChunkEvaluator:
         ocr_confidence: Optional[Union[float, Decimal]],
     ) -> ExtractedSegment:
         try:
+            seg_ocr_conf = None
+            if ocr_confidence is not None:
+                try:
+                    parsed_ocr = Decimal(str(ocr_confidence).strip())
+                    if not (parsed_ocr.is_nan() or parsed_ocr.is_infinite()):
+                        seg_ocr_conf = parsed_ocr
+                except Exception:
+                    seg_ocr_conf = None
+
             segment = ExtractedSegment(
                 booklet_id=booklet_obj.id,
                 question_id=question_obj.id,
@@ -395,19 +405,28 @@ class QuestionChunkEvaluator:
                 bounding_box=bounding_box,
                 extracted_text="",
                 diagram_detected=diagram_detected,
-                ocr_confidence=Decimal(str(ocr_confidence)) if ocr_confidence is not None else None,
+                ocr_confidence=seg_ocr_conf,
             )
             self.db.add(segment)
             self.db.flush()
 
+            fallback_flags = ArithmeticValidator.evaluate_review_flags(
+                diagram_detected=diagram_detected,
+                ocr_confidence=ocr_confidence,
+            )
+
             for crit in question_obj.rubric_criteria:
+                reasoning = "No student answer text or image provided for this question."
+                if fallback_flags.requires_manual_review and fallback_flags.audit_reason:
+                    reasoning = f"{reasoning}\n{fallback_flags.audit_reason}"
+
                 pj = ProvisionalJudgment(
                     segment_id=segment.id,
                     criterion_id=crit.id,
-                    suggested_marks=Decimal("0.0"),
-                    confidence_score=Decimal("1.0"),
+                    suggested_marks=Decimal("0.00"),
+                    confidence_score=Decimal("1.00"),
                     evidence_text="",
-                    reasoning="No student answer text or image provided for this question.",
+                    reasoning=reasoning,
                     requires_manual_review=True,
                 )
                 self.db.add(pj)
@@ -433,6 +452,15 @@ class QuestionChunkEvaluator:
         has_text: bool,
     ) -> ExtractedSegment:
         try:
+            seg_ocr_conf = None
+            if ocr_confidence is not None:
+                try:
+                    parsed_ocr = Decimal(str(ocr_confidence).strip())
+                    if not (parsed_ocr.is_nan() or parsed_ocr.is_infinite()):
+                        seg_ocr_conf = parsed_ocr
+                except Exception:
+                    seg_ocr_conf = None
+
             segment = ExtractedSegment(
                 booklet_id=booklet_obj.id,
                 question_id=question_obj.id,
@@ -440,7 +468,7 @@ class QuestionChunkEvaluator:
                 bounding_box=bounding_box,
                 extracted_text=extracted_text or "",
                 diagram_detected=diagram_detected,
-                ocr_confidence=Decimal(str(ocr_confidence)) if ocr_confidence is not None else None,
+                ocr_confidence=seg_ocr_conf,
             )
             self.db.add(segment)
             self.db.flush()
@@ -460,27 +488,43 @@ class QuestionChunkEvaluator:
                 if cid:
                     judgments_by_criterion[str(cid).strip().lower()] = item
 
+            fallback_flags = ArithmeticValidator.evaluate_review_flags(
+                diagram_detected=diagram_detected,
+                ocr_confidence=ocr_confidence,
+            )
+
             for crit in question_obj.rubric_criteria:
                 crit_key = str(crit.id).strip().lower()
                 matched = judgments_by_criterion.get(crit_key)
 
                 if matched is not None:
-                    try:
-                        raw_marks = Decimal(str(matched.get("awarded_marks", 0)))
-                    except Exception:
-                        raw_marks = Decimal("0.0")
-                    # Bound awarded marks between 0 and criterion.marks
-                    awarded_marks = min(max(raw_marks, Decimal("0.0")), Decimal(str(crit.marks)))
+                    raw_marks = matched.get("awarded_marks", 0)
+                    clamp_result = ArithmeticValidator.clamp_marks(
+                        marks=raw_marks,
+                        max_marks=crit.marks,
+                        min_marks=Decimal("0.00"),
+                    )
+                    awarded_marks = clamp_result.clamped_marks
 
                     try:
                         raw_conf = Decimal(str(matched.get("confidence", 1.0)))
+                        if raw_conf.is_nan() or raw_conf.is_infinite():
+                            raw_conf = Decimal("1.0")
                     except Exception:
                         raw_conf = Decimal("1.0")
-                    confidence = min(max(raw_conf, Decimal("0.0")), Decimal("1.0"))
+
+                    try:
+                        confidence = min(max(raw_conf, Decimal("0.0")), Decimal("1.0")).quantize(Decimal("0.01"))
+                    except Exception:
+                        confidence = Decimal("1.00")
 
                     evidence_quote = str(matched.get("evidence_quote") or "").strip()
                     reasoning = str(matched.get("reasoning") or "").strip()
                     manual_review = bool(matched.get("requires_manual_review", False))
+
+                    if clamp_result.was_clamped and clamp_result.message:
+                        clamp_audit = f"[Audit: {clamp_result.message}]"
+                        reasoning = f"{reasoning}\n{clamp_audit}" if reasoning else clamp_audit
 
                     # Substring validation of evidence quote
                     if has_text:
@@ -500,7 +544,7 @@ class QuestionChunkEvaluator:
                                     evidence_quote,
                                 )
                         else:
-                            if awarded_marks > Decimal("0.0"):
+                            if awarded_marks > Decimal("0.00"):
                                 manual_review = True
                                 audit_note = "[Audit: Marks awarded without evidence quote.]"
                                 reasoning = f"{reasoning}\n{audit_note}" if reasoning else audit_note
@@ -509,6 +553,12 @@ class QuestionChunkEvaluator:
                             manual_review = True
                             audit_note = "[Audit: Evidence quote provided for image-only chunk could not be verified.]"
                             reasoning = f"{reasoning}\n{audit_note}" if reasoning else audit_note
+
+                    # Apply fallback review flags (diagram detected or low OCR confidence)
+                    if fallback_flags.requires_manual_review:
+                        manual_review = True
+                        if fallback_flags.audit_reason:
+                            reasoning = f"{reasoning}\n{fallback_flags.audit_reason}" if reasoning else fallback_flags.audit_reason
 
                     pj = ProvisionalJudgment(
                         segment_id=segment.id,
@@ -523,13 +573,16 @@ class QuestionChunkEvaluator:
                 else:
                     # Missing criterion in LLM output: flag for manual review
                     logger.warning("Criterion %s missing from LLM output; flagging manual review", crit.id)
+                    reasoning = "Criterion was not evaluated by AI model. Requires manual teacher review."
+                    if fallback_flags.requires_manual_review and fallback_flags.audit_reason:
+                        reasoning = f"{reasoning}\n{fallback_flags.audit_reason}"
                     pj = ProvisionalJudgment(
                         segment_id=segment.id,
                         criterion_id=crit.id,
-                        suggested_marks=Decimal("0.0"),
-                        confidence_score=Decimal("0.0"),
+                        suggested_marks=Decimal("0.00"),
+                        confidence_score=Decimal("0.00"),
                         evidence_text="",
-                        reasoning="Criterion was not evaluated by AI model. Requires manual teacher review.",
+                        reasoning=reasoning,
                         requires_manual_review=True,
                     )
                     self.db.add(pj)
