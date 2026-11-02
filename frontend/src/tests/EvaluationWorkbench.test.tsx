@@ -404,4 +404,264 @@ describe('SplitScreenWorkbench Component', () => {
       'Spatial coordinates unavailable'
     );
   });
+
+  it('single-key mark override (0-9) immediately updates score, swaps badge to emerald Approved, and deterministically recalculates total', () => {
+    const onOverrideMark = vi.fn();
+    render(
+      <SplitScreenWorkbench
+        initialData={mockEvaluationData}
+        onOverrideMark={onOverrideMark}
+      />
+    );
+
+    // Initial total score is 4.5 / 30 pts (c1=2.0, c2=2.5, c3=0)
+    expect(screen.getByTestId('total-awarded-score')).toHaveTextContent('4.5 / 30 pts');
+
+    // Initially Criterion 1 is provisional
+    const provBadge = screen.getByTestId('badge-provisional-1');
+    expect(provBadge).toBeInTheDocument();
+    expect(screen.queryByTestId('badge-approved-1')).not.toBeInTheDocument();
+
+    // Criterion 1 is active by default. Press '1' to override score to 1.0
+    fireEvent.keyDown(window, { key: '1' });
+
+    // Badge swaps to solid emerald Approved
+    const approvedBadge = screen.getByTestId('badge-approved-1');
+    expect(approvedBadge).toBeInTheDocument();
+    expect(approvedBadge).toHaveTextContent('Approved');
+    expect(approvedBadge).toHaveTextContent('1 / 2');
+    expect(approvedBadge).toHaveClass('bg-[#064E3B]', 'border-[#059669]', 'text-[#34D399]');
+
+    // Total score deterministically updates immediately: 1.0 + 2.5 = 3.5
+    expect(screen.getByTestId('total-awarded-score')).toHaveTextContent('3.5 / 30 pts');
+
+    // Sibling criterion 2 in multi-criterion question remains provisional
+    expect(screen.getByTestId('badge-provisional-2')).toBeInTheDocument();
+    expect(screen.queryByTestId('badge-approved-2')).not.toBeInTheDocument();
+
+    // Callback invoked
+    expect(onOverrideMark).toHaveBeenCalledWith('q1', 3.5, 'c1');
+  });
+
+  it('spacebar approves booklet and transitions all badges to emerald Approved', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const onApproveBooklet = vi.fn();
+    render(
+      <SplitScreenWorkbench
+        initialData={mockEvaluationData}
+        onApproveBooklet={onApproveBooklet}
+      />
+    );
+
+    // Header badge is initially Provisional
+    expect(screen.getByTestId('badge-provisional-header')).toBeInTheDocument();
+    expect(screen.queryByTestId('badge-approved-header')).not.toBeInTheDocument();
+
+    // Press Spacebar to approve booklet
+    fireEvent.keyDown(window, { key: ' ' });
+
+    // Header badge transitions to emerald Approved
+    const headerApproved = screen.getByTestId('badge-approved-header');
+    expect(headerApproved).toBeInTheDocument();
+    expect(headerApproved).toHaveTextContent('Approved');
+    expect(headerApproved).toHaveClass('bg-[#064E3B]', 'border-[#059669]', 'text-[#34D399]');
+
+    // Criterion badges also transition to Approved
+    expect(screen.getByTestId('badge-approved-1')).toBeInTheDocument();
+    expect(screen.getByTestId('badge-approved-2')).toBeInTheDocument();
+
+    expect(onApproveBooklet).toHaveBeenCalled();
+  });
+
+  it('Tab and Shift+Tab cycle active criteria with focus ring', () => {
+    render(<SplitScreenWorkbench initialData={mockEvaluationData} />);
+
+    // Initially Criterion 1 is active with focus ring (#2563EB)
+    const card1 = screen.getByTestId('criterion-card-1');
+    expect(card1).toHaveClass('ring-[#2563EB]');
+
+    // Press Tab to advance to Criterion 2
+    fireEvent.keyDown(window, { key: 'Tab' });
+    const card2 = screen.getByTestId('criterion-card-2');
+    expect(card2).toHaveClass('ring-[#2563EB]');
+    expect(card1).not.toHaveClass('ring-[#2563EB]');
+
+    // Press Tab again to advance to Question 2 (Criterion 1 of Q2, testid criterion-card-1 on tab 2)
+    fireEvent.keyDown(window, { key: 'Tab' });
+    // Active question tab switched to Q2
+    expect(screen.getByTestId('tab-question-2')).toHaveAttribute('aria-selected', 'true');
+
+    // Press Shift+Tab to cycle back to Q1 Criterion 2
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(screen.getByTestId('tab-question-1')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('criterion-card-2')).toHaveClass('ring-[#2563EB]');
+  });
+
+  it('stepper buttons and score input update marks and clamp invalid values', () => {
+    render(<SplitScreenWorkbench initialData={mockEvaluationData} />);
+
+    // Decrement Criterion 1 by 0.5 (initial is 2.0 -> 1.5)
+    const decBtn = screen.getByTestId('btn-decrement-1');
+    fireEvent.click(decBtn);
+
+    expect(screen.getByTestId('input-criterion-score-1')).toHaveValue(1.5);
+    expect(screen.getByTestId('badge-approved-1')).toHaveTextContent('Approved: 1.5 / 2');
+
+    // Increment Criterion 1 by 0.5 (1.5 -> 2.0)
+    const incBtn = screen.getByTestId('btn-increment-1');
+    fireEvent.click(incBtn);
+    expect(screen.getByTestId('input-criterion-score-1')).toHaveValue(2.0);
+
+    // Increment beyond max marks (2.0 max) clamps at 2.0
+    fireEvent.click(incBtn);
+    expect(screen.getByTestId('input-criterion-score-1')).toHaveValue(2.0);
+
+    // Direct input with invalid out-of-range value triggers validation error
+    const input = screen.getByTestId('input-criterion-score-1');
+    fireEvent.change(input, { target: { value: '10' } });
+    expect(screen.getByTestId('input-error-1')).toHaveTextContent('Score must be between 0 and 2');
+    expect(input).toHaveClass('border-[#DC2626]');
+  });
+
+  it('Right and Left arrow keys trigger booklet navigation callbacks', () => {
+    const onNavigateBooklet = vi.fn();
+    render(
+      <SplitScreenWorkbench
+        initialData={mockEvaluationData}
+        onNavigateBooklet={onNavigateBooklet}
+      />
+    );
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(onNavigateBooklet).toHaveBeenCalledWith('next');
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(onNavigateBooklet).toHaveBeenCalledWith('prev');
+  });
+
+  it('ignores global key shortcuts when typing inside an input element', () => {
+    const onApproveBooklet = vi.fn();
+    const onOverrideMark = vi.fn();
+    render(
+      <SplitScreenWorkbench
+        initialData={mockEvaluationData}
+        onApproveBooklet={onApproveBooklet}
+        onOverrideMark={onOverrideMark}
+      />
+    );
+
+    const input = screen.getByTestId('input-criterion-score-1');
+    input.focus();
+
+    // Press Space inside input
+    fireEvent.keyDown(input, { key: ' ' });
+    expect(onApproveBooklet).not.toHaveBeenCalled();
+
+    // Press number inside input
+    fireEvent.keyDown(input, { key: '3' });
+    expect(onOverrideMark).not.toHaveBeenCalled();
+  });
+
+  it('clicking Approve Booklet button approves booklet and transitions badges', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const onApproveBooklet = vi.fn();
+    render(
+      <SplitScreenWorkbench
+        initialData={mockEvaluationData}
+        onApproveBooklet={onApproveBooklet}
+      />
+    );
+
+    const approveBtn = screen.getByTestId('btn-approve-booklet');
+    fireEvent.click(approveBtn);
+
+    expect(onApproveBooklet).toHaveBeenCalled();
+    expect(screen.getByTestId('badge-approved-header')).toHaveTextContent('Approved');
+  });
+
+  it('prompts teacher before approval when unassigned diagram is present and aborts if dismissed', () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const onApproveBooklet = vi.fn();
+    render(
+      <SplitScreenWorkbench
+        initialData={mockEvaluationData}
+        onApproveBooklet={onApproveBooklet}
+      />
+    );
+
+    fireEvent.keyDown(window, { key: ' ' });
+
+    expect(confirmSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Spatial verification required')
+    );
+    expect(onApproveBooklet).not.toHaveBeenCalled();
+    expect(screen.getByTestId('badge-provisional-header')).toBeInTheDocument();
+  });
+
+  it('+ and - keyboard shortcuts increment and decrement active criterion score', () => {
+    const onOverrideMark = vi.fn();
+    render(
+      <SplitScreenWorkbench
+        initialData={mockEvaluationData}
+        onOverrideMark={onOverrideMark}
+      />
+    );
+
+    // Initial score for c1 is 2.0 (provisional) out of 2.0 max, c2 is 2.5
+    // Press '-' to decrement active criterion c1 to 1.5 (total = 1.5 + 2.5 = 4.0)
+    fireEvent.keyDown(window, { key: '-' });
+    expect(onOverrideMark).toHaveBeenCalledWith('q1', 4.0, 'c1');
+
+    // Press '+' to increment back to 2.0 (total = 2.0 + 2.5 = 4.5)
+    fireEvent.keyDown(window, { key: '+' });
+    expect(onOverrideMark).toHaveBeenCalledWith('q1', 4.5, 'c1');
+  });
+
+  it('ignores shortcuts when browser modifier keys (Ctrl/Meta/Alt) are pressed', () => {
+    const onOverrideMark = vi.fn();
+    const onApproveBooklet = vi.fn();
+    const onNavigateBooklet = vi.fn();
+    render(
+      <SplitScreenWorkbench
+        initialData={mockEvaluationData}
+        onOverrideMark={onOverrideMark}
+        onApproveBooklet={onApproveBooklet}
+        onNavigateBooklet={onNavigateBooklet}
+      />
+    );
+
+    // Ctrl+0 or Meta+0 should not trigger score override
+    fireEvent.keyDown(window, { key: '0', ctrlKey: true });
+    expect(onOverrideMark).not.toHaveBeenCalled();
+
+    // Meta+Space should not trigger approval
+    fireEvent.keyDown(window, { key: ' ', metaKey: true });
+    expect(onApproveBooklet).not.toHaveBeenCalled();
+
+    // Alt+ArrowRight should not navigate booklet
+    fireEvent.keyDown(window, { key: 'ArrowRight', altKey: true });
+    expect(onNavigateBooklet).not.toHaveBeenCalled();
+  });
+
+  it('switching question tab resets active criterion focus to the first criterion of selected question', () => {
+    const onOverrideMark = vi.fn();
+    render(
+      <SplitScreenWorkbench
+        initialData={mockEvaluationData}
+        onOverrideMark={onOverrideMark}
+      />
+    );
+
+    // Click Question 2 tab
+    const tabQ2 = screen.getByTestId('tab-question-2');
+    fireEvent.click(tabQ2);
+
+    // Question 2 only has criterion c3 (order 1 in Q2)
+    const critCard = screen.getByTestId('criterion-card-1');
+    expect(critCard).toHaveClass('ring-2', 'ring-[#2563EB]');
+
+    // Press '4' to override Question 2 score
+    fireEvent.keyDown(window, { key: '4' });
+    expect(onOverrideMark).toHaveBeenCalledWith('q2', 4, 'c3');
+  });
 });

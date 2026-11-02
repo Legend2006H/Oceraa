@@ -1,4 +1,7 @@
+from datetime import datetime, timezone
+from decimal import Decimal
 import uuid
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, selectinload
 
@@ -8,14 +11,23 @@ from app.models.assessment import Assessment, Question, RubricCriteria
 from app.models.booklet import Booklet, TriageStatus
 from app.models.course import Course
 from app.models.enrollment import Enrollment
-from app.models.evaluation import ExtractedSegment, ProvisionalJudgment
+from app.models.evaluation import (
+    ApprovedMark,
+    ExtractedSegment,
+    MarkRevisionAudit,
+    ProvisionalJudgment,
+)
 from app.models.user import User, UserRole
 from app.schemas.booklet import (
+    ApprovedMarkRead,
     AssessmentSummaryRead,
+    BookletApprovalRequest,
     BookletDetailRead,
     BookletEvaluationResponse,
     BookletRead,
     BookletRealignRequest,
+    MarkOverrideRequest,
+    MarkRevisionAuditRead,
 )
 
 router = APIRouter()
@@ -209,6 +221,20 @@ def get_booklet_evaluation(
         expires_in=900,
     )
 
+    # Fetch approved marks for this booklet
+    approved_marks = (
+        db.query(ApprovedMark)
+        .options(
+            selectinload(ApprovedMark.revision_audits).selectinload(MarkRevisionAudit.modifier),
+            selectinload(ApprovedMark.evaluator),
+        )
+        .filter(ApprovedMark.booklet_id == booklet.id)
+        .all()
+    )
+    for m in approved_marks:
+        if m.evaluator:
+            m.evaluator_name = m.evaluator.full_name
+
     booklet_detail = BookletDetailRead(
         id=booklet.id,
         assessment_id=booklet.assessment_id,
@@ -235,5 +261,390 @@ def get_booklet_evaluation(
         assessment=assessment_summary,
         questions=questions,
         segments=segments,
+        approved_marks=approved_marks,
     )
+
+
+@router.post("/{id}/marks", response_model=ApprovedMarkRead)
+def override_booklet_mark(
+    id: uuid.UUID,
+    override_in: MarkOverrideRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    """
+    Overrides or sets the score for a specific question on a booklet:
+    - Recalculates score deterministically.
+    - Creates or updates approved_marks entry.
+    - Strictly appends an immutable revision audit log row in mark_revision_audits.
+    - Enforces course instructor / admin RBAC and institutional multi-tenancy.
+    """
+    booklet = (
+        db.query(Booklet)
+        .options(
+            selectinload(Booklet.assessment).selectinload(Assessment.course),
+        )
+        .filter(Booklet.id == id)
+        .first()
+    )
+    if not booklet:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Booklet not found",
+        )
+
+    assessment = booklet.assessment
+    course = assessment.course
+
+    # Multi-tenant boundary check
+    if course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # RBAC check: assigned instructor or institution admin
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can override marks",
+        )
+
+    # Question validation
+    question = (
+        db.query(Question)
+        .options(selectinload(Question.rubric_criteria))
+        .filter(Question.id == override_in.question_id, Question.assessment_id == assessment.id)
+        .first()
+    )
+    if not question:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Question not found for this assessment",
+        )
+
+    score = Decimal(str(override_in.score))
+
+    # Reject negative scores
+    if score < Decimal("0"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Score cannot be negative",
+        )
+
+    # Reject score exceeding max marks
+    if score > Decimal(str(question.max_marks)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Score {score} exceeds question maximum marks ({question.max_marks})",
+        )
+
+    # Find or create ApprovedMark
+    approved_mark = (
+        db.query(ApprovedMark)
+        .filter(ApprovedMark.booklet_id == booklet.id, ApprovedMark.question_id == question.id)
+        .first()
+    )
+
+    now = datetime.now(timezone.utc)
+    change_reason = override_in.change_reason or "Manual teacher override"
+
+    if approved_mark:
+        previous_score = approved_mark.final_score
+        approved_mark.final_score = score
+        approved_mark.evaluator_id = current_user.id
+        approved_mark.approved_at = now
+        if override_in.teacher_feedback is not None:
+            approved_mark.teacher_feedback = override_in.teacher_feedback
+        db.add(approved_mark)
+        db.flush()
+    else:
+        previous_score = None
+        approved_mark = ApprovedMark(
+            booklet_id=booklet.id,
+            question_id=question.id,
+            evaluator_id=current_user.id,
+            final_score=score,
+            teacher_feedback=override_in.teacher_feedback,
+            approved_at=now,
+        )
+        db.add(approved_mark)
+        db.flush()
+
+    # Append strictly immutable revision audit
+    audit = MarkRevisionAudit(
+        approved_mark_id=approved_mark.id,
+        modifier_id=current_user.id,
+        previous_score=previous_score,
+        new_score=score,
+        change_reason=change_reason,
+        timestamp=now,
+    )
+    db.add(audit)
+    db.commit()
+    db.refresh(approved_mark)
+
+    # Re-query with loaded relations for response
+    result = (
+        db.query(ApprovedMark)
+        .options(
+            selectinload(ApprovedMark.revision_audits).selectinload(MarkRevisionAudit.modifier),
+            selectinload(ApprovedMark.evaluator),
+        )
+        .filter(ApprovedMark.id == approved_mark.id)
+        .first()
+    )
+    if result.evaluator:
+        result.evaluator_name = result.evaluator.full_name
+    return result
+
+
+@router.post("/{id}/approve", response_model=List[ApprovedMarkRead])
+def approve_booklet(
+    id: uuid.UUID,
+    approval_in: Optional[BookletApprovalRequest] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    """
+    Approves all questions in a booklet (e.g. single-key Spacebar confirmation):
+    - Converts all provisional scores to approved marks where not yet overridden.
+    - Emits immutable revision audit records.
+    - If required review / unassigned diagram remains unresolved and force=False, prompts teacher before sign-off.
+    - Enforces course instructor / admin RBAC and institutional multi-tenancy.
+    """
+    booklet = (
+        db.query(Booklet)
+        .options(
+            selectinload(Booklet.assessment).selectinload(Assessment.course),
+        )
+        .filter(Booklet.id == id)
+        .first()
+    )
+    if not booklet:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Booklet not found",
+        )
+
+    assessment = booklet.assessment
+    course = assessment.course
+
+    # Multi-tenant boundary check
+    if course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # RBAC check: assigned instructor or institution admin
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can approve booklets",
+        )
+
+    force = approval_in.force if approval_in else False
+    change_reason = (
+        approval_in.change_reason
+        if approval_in and approval_in.change_reason
+        else "Single-key teacher booklet confirmation"
+    )
+
+    # Fetch existing approved marks
+    existing_marks = {
+        m.question_id: m
+        for m in db.query(ApprovedMark)
+        .filter(ApprovedMark.booklet_id == booklet.id)
+        .all()
+    }
+
+    # Check for unassigned diagram or manual review required on questions that haven't been manually overridden
+    if not force:
+        unresolved_segments = (
+            db.query(ExtractedSegment)
+            .options(selectinload(ExtractedSegment.provisional_judgments))
+            .filter(
+                ExtractedSegment.booklet_id == booklet.id,
+            )
+            .all()
+        )
+        for seg in unresolved_segments:
+            if seg.question_id not in existing_marks:
+                has_manual_review = any(
+                    pj.requires_manual_review for pj in (seg.provisional_judgments or [])
+                )
+                if seg.diagram_detected or has_manual_review:
+                    reason = "Unresolved diagram" if seg.diagram_detected else "Manual review required"
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Spatial verification required: {reason} detected for Question {seg.question_id}. Please review before sign-off.",
+                    )
+
+    # Fetch all questions for this assessment
+    questions = (
+        db.query(Question)
+        .filter(Question.assessment_id == assessment.id)
+        .order_by(Question.question_number.asc())
+        .all()
+    )
+
+    # Fetch all provisional judgments for this booklet
+    segments = (
+        db.query(ExtractedSegment)
+        .options(selectinload(ExtractedSegment.provisional_judgments))
+        .filter(ExtractedSegment.booklet_id == booklet.id)
+        .all()
+    )
+
+    now = datetime.now(timezone.utc)
+
+    for q in questions:
+        if q.id in existing_marks:
+            continue
+
+        # Calculate provisional score by summing provisional judgments for this question
+        provisional_score = Decimal("0.0")
+        q_segments = [s for s in segments if s.question_id == q.id]
+        seen_criteria = set()
+        for seg in q_segments:
+            for pj in seg.provisional_judgments:
+                if pj.criterion_id and pj.criterion_id in seen_criteria:
+                    continue
+                if pj.suggested_marks is not None:
+                    provisional_score += Decimal(str(pj.suggested_marks))
+                    if pj.criterion_id:
+                        seen_criteria.add(pj.criterion_id)
+
+        # Clamp between 0 and max_marks
+        if provisional_score > Decimal(str(q.max_marks)):
+            provisional_score = Decimal(str(q.max_marks))
+        if provisional_score < Decimal("0"):
+            provisional_score = Decimal("0")
+
+        app_mark = ApprovedMark(
+            booklet_id=booklet.id,
+            question_id=q.id,
+            evaluator_id=current_user.id,
+            final_score=provisional_score,
+            approved_at=now,
+        )
+        db.add(app_mark)
+        db.flush()
+
+        audit = MarkRevisionAudit(
+            approved_mark_id=app_mark.id,
+            modifier_id=current_user.id,
+            previous_score=None,
+            new_score=provisional_score,
+            change_reason=change_reason,
+            timestamp=now,
+        )
+        db.add(audit)
+
+    booklet.triage_status = TriageStatus.EVALUATED.value
+    db.add(booklet)
+    db.commit()
+
+    # Query all approved marks for booklet
+    all_approved = (
+        db.query(ApprovedMark)
+        .options(
+            selectinload(ApprovedMark.revision_audits).selectinload(MarkRevisionAudit.modifier),
+            selectinload(ApprovedMark.evaluator),
+        )
+        .filter(ApprovedMark.booklet_id == booklet.id)
+        .all()
+    )
+    for m in all_approved:
+        if m.evaluator:
+            m.evaluator_name = m.evaluator.full_name
+    return all_approved
+
+
+@router.get("/{id}/audits", response_model=List[MarkRevisionAuditRead])
+def get_booklet_audits(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    """
+    Returns full append-only audit history of mark revisions for a booklet.
+    Enforces course instructor / admin RBAC and institutional multi-tenancy.
+    """
+    booklet = (
+        db.query(Booklet)
+        .options(
+            selectinload(Booklet.assessment).selectinload(Assessment.course),
+        )
+        .filter(Booklet.id == id)
+        .first()
+    )
+    if not booklet:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Booklet not found",
+        )
+
+    course = booklet.assessment.course
+
+    # Multi-tenant boundary check
+    if course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # RBAC check: assigned instructor or institution admin
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can view audit logs",
+        )
+
+    audits = (
+        db.query(MarkRevisionAudit)
+        .join(ApprovedMark, MarkRevisionAudit.approved_mark_id == ApprovedMark.id)
+        .options(
+            selectinload(MarkRevisionAudit.modifier),
+            selectinload(MarkRevisionAudit.approved_mark),
+        )
+        .filter(ApprovedMark.booklet_id == booklet.id)
+        .order_by(MarkRevisionAudit.timestamp.desc())
+        .all()
+    )
+    for a in audits:
+        if a.modifier:
+            a.modifier_name = a.modifier.full_name
+    return audits
 

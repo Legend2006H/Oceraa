@@ -1,8 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import List, Optional
+from typing import Any, List, Optional
 import uuid
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.assessment import QuestionRead
 from app.schemas.evaluation import ExtractedSegmentRead
@@ -47,11 +47,66 @@ class AssessmentSummaryRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class MarkRevisionAuditRead(BaseModel):
+    id: uuid.UUID
+    approved_mark_id: uuid.UUID
+    question_id: Optional[uuid.UUID] = None
+    modifier_id: uuid.UUID
+    previous_score: Optional[Decimal] = None
+    new_score: Decimal
+    change_reason: str
+    timestamp: datetime
+    modifier_name: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ApprovedMarkRead(BaseModel):
+    id: uuid.UUID
+    booklet_id: uuid.UUID
+    question_id: uuid.UUID
+    evaluator_id: uuid.UUID
+    final_score: Decimal
+    teacher_feedback: Optional[str] = None
+    approved_at: datetime
+    evaluator_name: Optional[str] = None
+    revision_audits: List[MarkRevisionAuditRead] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MarkOverrideRequest(BaseModel):
+    question_id: uuid.UUID
+    score: Optional[Decimal] = None
+    final_score: Optional[Decimal] = None
+    criterion_id: Optional[uuid.UUID] = None
+    change_reason: Optional[str] = Field(default="Manual teacher override", max_length=255)
+    teacher_feedback: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_score_present(self) -> "MarkOverrideRequest":
+        if self.score is None and self.final_score is None:
+            raise ValueError("Either score or final_score must be provided")
+        if self.score is None:
+            self.score = self.final_score
+        elif self.final_score is None:
+            self.final_score = self.score
+        return self
+
+
+class BookletApprovalRequest(BaseModel):
+    change_reason: Optional[str] = Field(
+        default="Single-key teacher booklet confirmation", max_length=255
+    )
+    force: Optional[bool] = False
+
+
 class BookletEvaluationResponse(BaseModel):
     booklet: BookletDetailRead
     assessment: AssessmentSummaryRead
     questions: List[QuestionRead] = Field(default_factory=list)
     segments: List[ExtractedSegmentRead] = Field(default_factory=list)
+    approved_marks: List[ApprovedMarkRead] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
 

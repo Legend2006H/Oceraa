@@ -74,11 +74,35 @@ export interface AssessmentSummary {
   status: string;
 }
 
+export interface MarkRevisionAudit {
+  id: string;
+  approved_mark_id: string;
+  modifier_id: string;
+  previous_score?: number | string | null;
+  new_score: number | string;
+  change_reason: string;
+  timestamp: string;
+  modifier_name?: string | null;
+}
+
+export interface ApprovedMark {
+  id: string;
+  booklet_id: string;
+  question_id: string;
+  evaluator_id: string;
+  final_score: number | string;
+  teacher_feedback?: string | null;
+  approved_at: string;
+  evaluator_name?: string | null;
+  revision_audits?: MarkRevisionAudit[];
+}
+
 export interface BookletEvaluationData {
   booklet: BookletDetail;
   assessment: AssessmentSummary;
   questions: Question[];
   segments: ExtractedSegment[];
+  approved_marks?: ApprovedMark[];
 }
 
 export interface HighlightTarget {

@@ -1,17 +1,22 @@
 import uuid
+from typing import Optional
 from datetime import datetime, timezone
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
     Integer,
     Numeric,
+    String,
     Text,
+    UniqueConstraint,
     UUID,
+    event,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Session, relationship
 from sqlalchemy.types import JSON
 
 from app.db.base import Base
@@ -107,3 +112,120 @@ class ProvisionalJudgment(Base):
             f"<ProvisionalJudgment(id={self.id}, criterion_id={self.criterion_id}, "
             f"marks={self.suggested_marks}, manual_review={self.requires_manual_review})>"
         )
+
+
+class ApprovedMark(Base):
+    __tablename__ = "approved_marks"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    booklet_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("booklets.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    question_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("questions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    evaluator_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True,
+    )
+    final_score = Column(Numeric(5, 2), nullable=False)
+    teacher_feedback = Column(Text, nullable=True)
+    approved_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    booklet = relationship("Booklet", backref="approved_marks")
+    question = relationship("Question", backref="approved_marks")
+    evaluator = relationship("User", foreign_keys=[evaluator_id])
+    revision_audits = relationship(
+        "MarkRevisionAudit",
+        back_populates="approved_mark",
+        cascade="all, delete-orphan",
+        order_by="MarkRevisionAudit.timestamp",
+    )
+
+    __table_args__ = (
+        UniqueConstraint("booklet_id", "question_id", name="uq_approved_marks_booklet_question"),
+        CheckConstraint("final_score >= 0", name="ck_approved_marks_final_score_non_negative"),
+    )
+
+    def __repr__(self) -> str:
+        return (
+            f"<ApprovedMark(id={self.id}, booklet_id={self.booklet_id}, "
+            f"question_id={self.question_id}, final_score={self.final_score})>"
+        )
+
+
+class MarkRevisionAudit(Base):
+    __tablename__ = "mark_revision_audits"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    approved_mark_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("approved_marks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    modifier_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True,
+    )
+    previous_score = Column(Numeric(5, 2), nullable=True)
+    new_score = Column(Numeric(5, 2), nullable=False)
+    change_reason = Column(String(255), nullable=False)
+    timestamp = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    approved_mark = relationship("ApprovedMark", back_populates="revision_audits")
+    modifier = relationship("User", foreign_keys=[modifier_id])
+
+    _modifier_name = None
+
+    @property
+    def modifier_name(self) -> Optional[str]:
+        if self._modifier_name is not None:
+            return self._modifier_name
+        return self.modifier.full_name if self.modifier else None
+
+    @modifier_name.setter
+    def modifier_name(self, value: Optional[str]):
+        self._modifier_name = value
+
+    @property
+    def question_id(self) -> Optional[uuid.UUID]:
+        return self.approved_mark.question_id if self.approved_mark else None
+
+    __table_args__ = (
+        CheckConstraint("new_score >= 0", name="ck_mark_revision_audits_new_score_non_negative"),
+    )
+
+    def __repr__(self) -> str:
+        return (
+            f"<MarkRevisionAudit(id={self.id}, approved_mark_id={self.approved_mark_id}, "
+            f"previous={self.previous_score}, new={self.new_score})>"
+        )
+
+
+@event.listens_for(MarkRevisionAudit, "before_update")
+def block_audit_update(mapper, connection, target):
+    raise ValueError("mark_revision_audits is strictly append-only; update operations are denied.")
+
+
+@event.listens_for(MarkRevisionAudit, "before_delete")
+def block_audit_delete(mapper, connection, target):
+    raise ValueError("mark_revision_audits is strictly append-only; delete operations are denied.")

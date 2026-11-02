@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { AlertTriangle, Sparkles, BookOpen } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { AlertTriangle, Sparkles, BookOpen, Check } from 'lucide-react';
 import {
   Question,
   ExtractedSegment,
   HighlightTarget,
   BookletDetail,
   AssessmentSummary,
+  ApprovedMark,
 } from '../../types/evaluation';
 
 interface RubricCopilotCardProps {
@@ -15,6 +16,16 @@ interface RubricCopilotCardProps {
   segments: ExtractedSegment[];
   onSelectHighlight: (target: HighlightTarget | null) => void;
   activeHighlight?: HighlightTarget | null;
+  activeCriterionId?: string | null;
+  onSelectCriterion?: (criterionId: string) => void;
+  activeQuestionId?: string;
+  onSelectQuestion?: (questionId: string) => void;
+  approvedMarks?: ApprovedMark[];
+  criterionScores?: Record<string, number>;
+  approvedCriterionIds?: Set<string>;
+  onScoreChange?: (criterionId: string, questionId: string, score: number) => void;
+  onApproveBooklet?: () => void;
+  isBookletApproved?: boolean;
 }
 
 export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
@@ -24,15 +35,82 @@ export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
   segments,
   onSelectHighlight,
   activeHighlight,
+  activeCriterionId: controlledActiveCriterionId,
+  onSelectCriterion,
+  activeQuestionId: controlledActiveQuestionId,
+  onSelectQuestion,
+  approvedMarks = [],
+  criterionScores = {},
+  approvedCriterionIds = new Set<string>(),
+  onScoreChange,
+  onApproveBooklet,
+  isBookletApproved = false,
 }) => {
-  const [activeQuestionId, setActiveQuestionId] = useState<string>(
+  const [internalActiveQuestionId, setInternalActiveQuestionId] = useState<string>(
     questions[0]?.id || ''
   );
+  const [inputErrors, setInputErrors] = useState<Record<string, string>>({});
+  const [draftScores, setDraftScores] = useState<Record<string, string>>({});
 
+  const activeQuestionId = controlledActiveQuestionId || internalActiveQuestionId;
   const activeQuestion = questions.find((q) => q.id === activeQuestionId) || questions[0];
 
-  // Find all segments and provisional judgments for the active question
+  useEffect(() => {
+    setInputErrors({});
+    setDraftScores({});
+  }, [activeQuestionId]);
+
+  const handleQuestionChange = (qId: string) => {
+    setInputErrors({});
+    setDraftScores({});
+    if (onSelectQuestion) {
+      onSelectQuestion(qId);
+    } else {
+      setInternalActiveQuestionId(qId);
+    }
+    onSelectHighlight(null);
+  };
+
+  // Find all segments for the active question
   const questionSegments = segments.filter((s) => s.question_id === activeQuestion?.id);
+
+  const getProvisionalScore = (criterionId: string): number => {
+    for (const seg of segments) {
+      const pj = seg.provisional_judgments?.find((j) => j.criterion_id === criterionId);
+      if (pj && pj.suggested_marks !== undefined) {
+        return Number(pj.suggested_marks);
+      }
+    }
+    return 0;
+  };
+
+  // Deterministic total score calculation
+  const calculateTotalAwarded = (): number => {
+    let total = 0;
+    for (const q of questions) {
+      const appMark = approvedMarks.find((m) => m.question_id === q.id);
+      if (appMark && appMark.final_score !== undefined && appMark.final_score !== null) {
+        total += Number(appMark.final_score);
+      } else {
+        let qTotal = 0;
+        for (const c of q.rubric_criteria) {
+          if (criterionScores[c.id] !== undefined) {
+            qTotal += criterionScores[c.id];
+          } else {
+            qTotal += getProvisionalScore(c.id);
+          }
+        }
+        total += Math.min(qTotal, Number(q.max_marks));
+      }
+    }
+    return Math.round(total * 100) / 100;
+  };
+
+  const totalAwarded = calculateTotalAwarded();
+  const allApproved =
+    isBookletApproved ||
+    (questions.length > 0 &&
+      questions.every((q) => approvedMarks.some((m) => m.question_id === q.id)));
 
   return (
     <aside
@@ -48,12 +126,21 @@ export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
       >
         <div>
           <div className="flex items-center space-x-2">
-            <span
-              data-testid="badge-provisional-header"
-              className="px-2 py-0.5 text-xs font-mono rounded-full bg-[#451A03] border border-dashed border-[#D97706] text-[#FBBF24]"
-            >
-              Provisional
-            </span>
+            {allApproved ? (
+              <span
+                data-testid="badge-approved-header"
+                className="px-2 py-0.5 text-xs font-mono rounded-full bg-[#064E3B] border border-solid border-[#059669] text-[#34D399]"
+              >
+                Approved
+              </span>
+            ) : (
+              <span
+                data-testid="badge-provisional-header"
+                className="px-2 py-0.5 text-xs font-mono rounded-full bg-[#451A03] border border-dashed border-[#D97706] text-[#FBBF24]"
+              >
+                Provisional
+              </span>
+            )}
             <span className="text-xs font-mono text-[#94A3B8]">
               Roll: {booklet.roll_number_detected || 'Unknown'}
             </span>
@@ -62,11 +149,34 @@ export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
             {assessment.title}
           </h2>
         </div>
-        <div className="text-right">
-          <div className="text-xs text-[#94A3B8]">Max Marks</div>
-          <div className="text-sm font-mono font-bold text-[#38BDF8]">
-            {assessment.total_marks} pts
+
+        <div className="flex items-center space-x-4">
+          {/* Real-time Deterministic Arithmetic Summary */}
+          <div data-testid="total-score-summary" className="text-right">
+            <div className="text-xs text-[#94A3B8]">Total Awarded</div>
+            <div
+              data-testid="total-awarded-score"
+              className="text-sm font-mono font-bold text-[#34D399]"
+            >
+              {totalAwarded} / {assessment.total_marks} pts
+            </div>
           </div>
+
+          {/* Approve Booklet Action Button */}
+          {onApproveBooklet && (
+            <button
+              type="button"
+              data-testid="btn-approve-booklet"
+              onClick={onApproveBooklet}
+              className="px-3 py-1.5 text-xs font-mono font-semibold rounded bg-[#064E3B] border border-[#059669] text-[#34D399] hover:bg-[#059669] hover:text-white transition-colors flex items-center space-x-1.5"
+            >
+              <Check size={13} />
+              <span>Approve Booklet</span>
+              <kbd className="text-[10px] bg-[#0B0F19] px-1 py-0.5 rounded border border-[#059669] text-[#34D399]">
+                Space
+              </kbd>
+            </button>
+          )}
         </div>
       </div>
 
@@ -79,6 +189,7 @@ export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
       >
         {questions.map((q) => {
           const isSelected = q.id === activeQuestion?.id;
+          const isQApproved = approvedMarks.some((m) => m.question_id === q.id) || isBookletApproved;
           return (
             <button
               key={q.id}
@@ -86,17 +197,19 @@ export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
               role="tab"
               aria-selected={isSelected}
               data-testid={`tab-question-${q.question_number}`}
-              onClick={() => {
-                setActiveQuestionId(q.id);
-                onSelectHighlight(null);
-              }}
-              className={`px-3 py-1.5 text-xs font-mono font-medium rounded transition-colors whitespace-nowrap ${
+              onClick={() => handleQuestionChange(q.id)}
+              className={`px-3 py-1.5 text-xs font-mono font-medium rounded transition-colors whitespace-nowrap flex items-center space-x-1 ${
                 isSelected
                   ? 'bg-[#2563EB] text-[#FFFFFF]'
                   : 'bg-[#1E293B] text-[#94A3B8] hover:text-[#F8FAFC]'
               }`}
             >
-              Q{q.question_number} ({q.max_marks}m)
+              <span>
+                Q{q.question_number} ({q.max_marks}m)
+              </span>
+              {isQApproved && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" title="Question Approved" />
+              )}
             </button>
           );
         })}
@@ -134,7 +247,6 @@ export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
           </h3>
 
           {activeQuestion?.rubric_criteria?.map((criterion) => {
-            // Locate any matching provisional judgment for this criterion across segments
             let matchedJudgment: any = null;
             let matchedSegment: ExtractedSegment | null = null;
 
@@ -150,18 +262,41 @@ export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
             }
 
             const isHighlighted =
-              activeHighlight &&
-              activeHighlight.criterion_id === criterion.id;
+              activeHighlight && activeHighlight.criterion_id === criterion.id;
+
+            const isActiveCriterion = controlledActiveCriterionId === criterion.id;
 
             const hasDiagram = matchedSegment?.diagram_detected || false;
             const requiresReview = matchedJudgment?.requires_manual_review || hasDiagram;
+
+            const approvedMark = approvedMarks.find((m) => m.question_id === activeQuestion.id);
+
+            // Score resolution
+            const currentScore =
+              criterionScores[criterion.id] !== undefined
+                ? criterionScores[criterion.id]
+                : activeQuestion.rubric_criteria.length === 1 && approvedMark !== undefined
+                ? Number(approvedMark.final_score)
+                : matchedJudgment?.suggested_marks !== undefined
+                ? Number(matchedJudgment.suggested_marks)
+                : 0;
+
+            // Approval state
+            const isCriterionApproved =
+              approvedCriterionIds.has(criterion.id) ||
+              isBookletApproved ||
+              (activeQuestion.rubric_criteria.length === 1 &&
+                approvedMarks.some((m) => m.question_id === activeQuestion.id));
 
             return (
               <div
                 key={criterion.id}
                 data-testid={`criterion-card-${criterion.criterion_order}`}
-                className={`p-3 rounded-lg border transition-all ${
-                  isHighlighted
+                onClick={() => onSelectCriterion?.(criterion.id)}
+                className={`p-3 rounded-lg border transition-all cursor-pointer ${
+                  isActiveCriterion
+                    ? 'ring-2 ring-[#2563EB] border-[#2563EB] bg-[#1E293B]/90 shadow-md'
+                    : isHighlighted
                     ? 'border-[#38BDF8] bg-[#1E293B]/80 shadow-lg ring-1 ring-[#38BDF8]/50'
                     : 'border-[#334155] bg-[#111827] hover:border-[#475569]'
                 }`}
@@ -182,26 +317,151 @@ export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
                     </p>
                   </div>
 
-                  {/* AI Suggested Marks Badge */}
-                  {matchedJudgment && (
-                    <div className="text-right shrink-0">
+                  {/* Badge: Solid Emerald Approved or Amber Dashed Provisional */}
+                  <div className="text-right shrink-0">
+                    {isCriterionApproved ? (
                       <span
-                        data-testid={`badge-provisional-${criterion.criterion_order}`}
-                        className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono bg-[#451A03] border border-dashed border-[#D97706] text-[#FBBF24]"
+                        data-testid={`badge-approved-${criterion.criterion_order}`}
+                        data-badge="approved"
+                        className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono bg-[#064E3B] border border-solid border-[#059669] text-[#34D399]"
                       >
-                        <Sparkles size={11} className="mr-1 text-[#FBBF24]" />
-                        {requiresReview
-                          ? `Unassigned / ${criterion.marks}`
-                          : `${matchedJudgment.suggested_marks} / ${criterion.marks}`}
+                        <Check size={11} className="mr-1 text-[#34D399]" />
+                        Approved: {currentScore} / {criterion.marks}
                       </span>
+                    ) : (
+                      matchedJudgment && (
+                        <span
+                          data-testid={`badge-provisional-${criterion.criterion_order}`}
+                          data-badge="provisional"
+                          className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono bg-[#451A03] border border-dashed border-[#D97706] text-[#FBBF24]"
+                        >
+                          <Sparkles size={11} className="mr-1 text-[#FBBF24]" />
+                          {requiresReview
+                            ? `Unassigned / ${criterion.marks}`
+                            : `Provisional: ${currentScore} / ${criterion.marks}`}
+                        </span>
+                      )
+                    )}
+                    {matchedJudgment && (
                       <div className="text-[10px] font-mono text-[#94A3B8] mt-0.5">
                         {Number.isFinite(Number(matchedJudgment.confidence_score))
                           ? Math.round(Number(matchedJudgment.confidence_score) * 100)
-                          : 0}% Conf
+                          : 0}
+                        % Conf
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
+
+                {/* Direct Score Override Stepper */}
+                <div
+                  data-testid={`score-stepper-${criterion.criterion_order}`}
+                  className="flex items-center space-x-2 mt-2.5 pt-2 border-t border-[#334155]/60"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    data-testid={`btn-decrement-${criterion.criterion_order}`}
+                    onClick={() => {
+                      const next = Math.round(Math.max(0, currentScore - 0.5) * 100) / 100;
+                      setInputErrors((prev) => {
+                        const copy = { ...prev };
+                        delete copy[criterion.id];
+                        return copy;
+                      });
+                      setDraftScores((prev) => {
+                        const copy = { ...prev };
+                        delete copy[criterion.id];
+                        return copy;
+                      });
+                      onScoreChange?.(criterion.id, activeQuestion.id, next);
+                    }}
+                    className="px-2 py-0.5 text-xs font-mono rounded bg-[#1E293B] border border-[#334155] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-[#475569] transition-colors"
+                  >
+                    -0.5
+                  </button>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max={Number(criterion.marks)}
+                    value={draftScores[criterion.id] !== undefined ? draftScores[criterion.id] : currentScore}
+                    data-testid={`input-criterion-score-${criterion.criterion_order}`}
+                    onBlur={() => {
+                      setDraftScores((prev) => {
+                        const copy = { ...prev };
+                        delete copy[criterion.id];
+                        return copy;
+                      });
+                    }}
+                    onChange={(e) => {
+                      const text = e.target.value;
+                      setDraftScores((prev) => ({ ...prev, [criterion.id]: text }));
+                      if (text === '') {
+                        setInputErrors((prev) => ({
+                          ...prev,
+                          [criterion.id]: 'Score is required',
+                        }));
+                        return;
+                      }
+                      const val = parseFloat(text);
+                      if (!isNaN(val)) {
+                        const rounded = Math.round(val * 100) / 100;
+                        if (rounded < 0 || rounded > Number(criterion.marks)) {
+                          setInputErrors((prev) => ({
+                            ...prev,
+                            [criterion.id]: `Score must be between 0 and ${criterion.marks}`,
+                          }));
+                        } else {
+                          setInputErrors((prev) => {
+                            const copy = { ...prev };
+                            delete copy[criterion.id];
+                            return copy;
+                          });
+                          onScoreChange?.(criterion.id, activeQuestion.id, rounded);
+                        }
+                      }
+                    }}
+                    className={`w-16 px-2 py-0.5 text-xs font-mono text-center rounded bg-[#0B0F19] text-[#F8FAFC] border ${
+                      inputErrors[criterion.id]
+                        ? 'border-[#DC2626] ring-1 ring-[#DC2626]'
+                        : 'border-[#334155] focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    data-testid={`btn-increment-${criterion.criterion_order}`}
+                    onClick={() => {
+                      const next =
+                        Math.round(Math.min(Number(criterion.marks), currentScore + 0.5) * 100) / 100;
+                      setInputErrors((prev) => {
+                        const copy = { ...prev };
+                        delete copy[criterion.id];
+                        return copy;
+                      });
+                      setDraftScores((prev) => {
+                        const copy = { ...prev };
+                        delete copy[criterion.id];
+                        return copy;
+                      });
+                      onScoreChange?.(criterion.id, activeQuestion.id, next);
+                    }}
+                    className="px-2 py-0.5 text-xs font-mono rounded bg-[#1E293B] border border-[#334155] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-[#475569] transition-colors"
+                  >
+                    +0.5
+                  </button>
+                  <span className="text-[11px] font-mono text-[#94A3B8]">
+                    / {criterion.marks} pts
+                  </span>
+                </div>
+                {inputErrors[criterion.id] && (
+                  <div
+                    data-testid={`input-error-${criterion.criterion_order}`}
+                    className="text-[10px] text-[#F87171] font-mono mt-1"
+                  >
+                    {inputErrors[criterion.id]}
+                  </div>
+                )}
 
                 {/* Spatial / Diagram Uncertainty Caution Badge */}
                 {requiresReview && (
@@ -220,7 +480,8 @@ export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
                     <button
                       type="button"
                       data-testid={`btn-highlight-evidence-${criterion.criterion_order}`}
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         if (matchedSegment?.bounding_box) {
                           onSelectHighlight({
                             page_number: matchedSegment.page_number,
@@ -263,13 +524,51 @@ export const RubricCopilotCard: React.FC<RubricCopilotCardProps> = ({
                 {/* AI Reasoning notes */}
                 {matchedJudgment?.reasoning && (
                   <p className="mt-2 text-[11px] text-[#94A3B8] leading-tight">
-                    <strong className="text-[#64748B]">AI Rationale:</strong> {matchedJudgment.reasoning}
+                    <strong className="text-[#64748B]">AI Rationale:</strong>{' '}
+                    {matchedJudgment.reasoning}
                   </p>
                 )}
               </div>
             );
           })}
         </div>
+      </div>
+
+      {/* Shortcut Ergonomics Footer Bar */}
+      <div
+        data-testid="shortcut-hints"
+        className="p-2.5 bg-[#0B0F19] border-t border-[#334155] text-[11px] font-mono text-[#94A3B8] flex items-center justify-between overflow-x-auto"
+      >
+        <span>
+          <kbd className="bg-[#1E293B] px-1 py-0.5 rounded text-[#F8FAFC] border border-[#334155]">
+            Space
+          </kbd>{' '}
+          Approve
+        </span>
+        <span>
+          <kbd className="bg-[#1E293B] px-1 py-0.5 rounded text-[#F8FAFC] border border-[#334155]">
+            Tab
+          </kbd>{' '}
+          Cycle Criteria
+        </span>
+        <span>
+          <kbd className="bg-[#1E293B] px-1 py-0.5 rounded text-[#F8FAFC] border border-[#334155]">
+            0–9
+          </kbd>{' '}
+          Set Mark
+        </span>
+        <span>
+          <kbd className="bg-[#1E293B] px-1 py-0.5 rounded text-[#F8FAFC] border border-[#334155]">
+            +/-
+          </kbd>{' '}
+          Step 0.5
+        </span>
+        <span>
+          <kbd className="bg-[#1E293B] px-1 py-0.5 rounded text-[#F8FAFC] border border-[#334155]">
+            ← / →
+          </kbd>{' '}
+          Booklet
+        </span>
       </div>
     </aside>
   );
