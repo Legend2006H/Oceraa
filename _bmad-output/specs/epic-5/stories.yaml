@@ -1,0 +1,32 @@
+- id: "5-1"
+  title: "Split-Screen Evaluation Workbench with Synchronized PDF Highlighting"
+  description: >-
+    Build split-screen evaluation workbench linking scanned booklet PDF viewport
+    with interactive rubric copilot and evidence bounding-box highlighting.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Implement React desktop workbench (55% PDF canvas / 45% rubric card) with sub-100ms zoom/pan;
+    clicking AI evidence highlights sky-blue bounding box on scanned PDF; tests in Vitest and React Testing Library.
+
+- id: "5-2"
+  title: "Single-Click Overrides, Keyboard Shortcuts & Immutable Audit Logging"
+  description: >-
+    Support keyboard shortcuts for score adjustments and booklet approvals,
+    persisting immutable audit logs on every mark override.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Keyboard shortcuts (Space, Tab, 0-9, arrows) for rapid grading; populate approved_marks and
+    append-only mark_revision_audits table on score changes; automated tests in tests/test_audit_logging.py.
+
+- id: "5-3"
+  title: "Batch Finalization & Provisional-to-Approved State Transition"
+  description: >-
+    Validate complete booklet evaluation and transition assessment status to REVIEW_READY
+    via batch finalization endpoint.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Endpoint POST /api/v1/assessments/{id}/finalize-batch; block if unassigned scores or
+    unresolved triage flags exist; transition assessment state to REVIEW_READY; tests in tests/test_batch_finalize.py.
