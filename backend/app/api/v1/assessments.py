@@ -1,5 +1,6 @@
 import io
 import uuid
+from datetime import datetime, timezone
 from typing import List
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.exc import IntegrityError
@@ -12,8 +13,10 @@ from app.core.storage import upload_fileobj_to_s3
 from app.models.assessment import Assessment, AssessmentStatus, Question, RubricCriteria
 from app.models.booklet import Booklet, TriageStatus
 from app.models.course import Course
+from app.models.evaluation import ApprovedMark, ExtractedSegment
 from app.models.user import User, UserRole
 from app.schemas.assessment import (
+    AssessmentBatchFinalizeResponse,
     AssessmentCreate,
     AssessmentRead,
     BloomsLevel,
@@ -372,6 +375,170 @@ def get_assessment_triage(
         flagged_count=flagged_count,
         ready_count=ready_count,
         booklets=booklets,
+    )
+
+
+@router.post(
+    "/{id}/finalize-batch",
+    response_model=AssessmentBatchFinalizeResponse,
+    status_code=status.HTTP_200_OK,
+)
+@router.post(
+    "/{id}/finalize-batch/",
+    response_model=AssessmentBatchFinalizeResponse,
+    status_code=status.HTTP_200_OK,
+    include_in_schema=False,
+)
+def finalize_batch(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    """
+    Finalize an assessment batch:
+    - Validate multi-tenancy and RBAC (assigned instructor or institution admin).
+    - Validate assessment is in GRADING status.
+    - Validate assessment has at least one question and at least one booklet.
+    - Deterministic guard: ensure all booklets have triage_status == EVALUATED,
+      approved marks for every question, and no unresolved diagram / manual review flags.
+    - Atomically transition assessment status to REVIEW_READY.
+    """
+    # 1. Fetch assessment
+    assessment = (
+        db.query(Assessment)
+        .options(
+            selectinload(Assessment.course),
+            selectinload(Assessment.questions),
+        )
+        .filter(Assessment.id == id)
+        .first()
+    )
+    if not assessment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found",
+        )
+
+    # 2. Multi-tenant boundary check
+    if assessment.course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # 3. RBAC check: assigned course instructor or institution admin
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and assessment.course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can finalize assessment batch",
+        )
+
+    # 4. Status check: must strictly be GRADING
+    if assessment.status != AssessmentStatus.GRADING.value:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot finalize batch: assessment must be in GRADING status to finalize (current status: '{assessment.status}')",
+        )
+
+    # 5. Empty check: at least one question and one booklet
+    questions = assessment.questions or []
+    if not questions:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot finalize batch: no questions defined for this assessment.",
+        )
+
+    booklets = (
+        db.query(Booklet)
+        .options(
+            selectinload(Booklet.approved_marks),
+            selectinload(Booklet.extracted_segments).selectinload(
+                ExtractedSegment.provisional_judgments
+            ),
+        )
+        .filter(Booklet.assessment_id == id)
+        .order_by(Booklet.created_at.asc())
+        .all()
+    )
+
+    if not booklets:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot finalize batch: no student booklets found for this assessment.",
+        )
+
+    # 6. Deterministic blocking guards
+    q_num_map = {q.id: q.question_number for q in questions}
+    unresolved = []
+    for booklet in booklets:
+        issues = []
+        if booklet.triage_status != TriageStatus.EVALUATED.value:
+            if booklet.triage_status == TriageStatus.FLAGGED_UNREADABLE.value:
+                issues.append(
+                    f"booklet flagged as unreadable (triage_status is '{booklet.triage_status}')"
+                )
+            else:
+                issues.append(
+                    f"booklet evaluation is incomplete (triage_status is '{booklet.triage_status}', expected EVALUATED)"
+                )
+
+        marks = {m.question_id: m for m in booklet.approved_marks}
+        missing_q = [q.question_number for q in questions if q.id not in marks]
+        if missing_q:
+            issues.append(f"unassigned scores for Question(s): {missing_q}")
+
+        seen_diagram_q = set()
+        seen_manual_review_q = set()
+        for seg in (booklet.extracted_segments or []):
+            if seg.question_id not in marks:
+                has_manual_review = any(
+                    pj.requires_manual_review for pj in (seg.provisional_judgments or [])
+                )
+                q_num = q_num_map.get(seg.question_id, str(seg.question_id))
+                if seg.diagram_detected and seg.question_id not in seen_diagram_q:
+                    seen_diagram_q.add(seg.question_id)
+                    issues.append(f"unreviewed diagram detected for Question {q_num}")
+                if has_manual_review and seg.question_id not in seen_manual_review_q:
+                    seen_manual_review_q.add(seg.question_id)
+                    issues.append(f"manual review flag unresolved for Question {q_num}")
+
+        if issues:
+            unresolved.append(f"Booklet {booklet.id} ({'; '.join(issues)})")
+
+    if unresolved:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot finalize batch: {len(unresolved)} booklet(s) have unresolved issues: {'; '.join(unresolved)}",
+        )
+
+    # 7. Transition to REVIEW_READY
+    now = datetime.now(timezone.utc)
+    assessment.status = AssessmentStatus.REVIEW_READY.value
+    db.add(assessment)
+    db.commit()
+    db.refresh(assessment)
+
+    return AssessmentBatchFinalizeResponse(
+        id=assessment.id,
+        assessment_id=assessment.id,
+        course_id=assessment.course_id,
+        teacher_id=assessment.teacher_id,
+        title=assessment.title,
+        total_marks=assessment.total_marks,
+        status=AssessmentStatus.REVIEW_READY,
+        total_booklets=len(booklets),
+        finalized_at=now,
+        message=f"Assessment batch finalized successfully. All {len(booklets)} booklet(s) approved and status transitioned to REVIEW_READY.",
     )
 
 

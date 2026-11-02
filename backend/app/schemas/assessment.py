@@ -169,3 +169,19 @@ class AssessmentRead(BaseModel):
     questions: List[QuestionRead] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AssessmentBatchFinalizeResponse(BaseModel):
+    id: uuid.UUID
+    assessment_id: uuid.UUID
+    course_id: uuid.UUID
+    teacher_id: uuid.UUID
+    title: str
+    total_marks: Decimal
+    status: AssessmentStatus
+    total_booklets: int
+    finalized_at: datetime
+    message: str
+
+    model_config = ConfigDict(from_attributes=True)
+
