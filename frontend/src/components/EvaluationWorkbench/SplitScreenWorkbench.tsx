@@ -6,6 +6,7 @@ import {
   HighlightTarget,
   ApprovedMark,
 } from '../../types/evaluation';
+import { mockEvaluationData } from '../../data/mockBookletData';
 import { Loader2, AlertCircle } from 'lucide-react';
 
 interface SplitScreenWorkbenchProps {
@@ -471,13 +472,25 @@ export const SplitScreenWorkbench: React.FC<SplitScreenWorkbenchProps> = ({
         <p className="text-sm text-[#94A3B8] max-w-md mt-1 mb-4">
           {error || 'No booklet data available.'}
         </p>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="px-4 py-2 bg-[#2563EB] text-white text-xs font-mono rounded hover:bg-[#1D4ED8] transition-colors"
-        >
-          Retry Connection
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 bg-[#2563EB] text-white text-xs font-mono rounded hover:bg-[#1D4ED8] transition-colors"
+          >
+            Retry Connection
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setData(mockEvaluationData);
+            }}
+            className="px-4 py-2 bg-[#1E293B] text-[#38BDF8] border border-[#38BDF8]/40 text-xs font-mono rounded hover:bg-[#334155] transition-colors"
+          >
+            Load Sample Booklet
+          </button>
+        </div>
       </div>
     );
   }
