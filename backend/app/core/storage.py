@@ -79,3 +79,28 @@ def upload_fileobj_to_s3(
     )
     return s3_key
 
+
+def generate_presigned_url(
+    s3_key: str,
+    expires_in: int = 900,
+    bucket_name: Optional[str] = None,
+) -> str:
+    """
+    Generates a secure, short-lived pre-signed URL for accessing a booklet PDF or asset from S3/MinIO.
+    Default TTL is 900 seconds (15 minutes) as per AD-7 and NFR-S3.
+    """
+    if bucket_name is None:
+        bucket_name = settings.S3_BUCKET
+
+    s3 = get_s3_client()
+    url = s3.generate_presigned_url(
+        ClientMethod="get_object",
+        Params={
+            "Bucket": bucket_name,
+            "Key": s3_key,
+        },
+        ExpiresIn=expires_in,
+    )
+    return url
+
+
