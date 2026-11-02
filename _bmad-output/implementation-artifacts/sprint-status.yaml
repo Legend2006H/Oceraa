@@ -56,10 +56,10 @@ development_status:
   4-3-deterministic-arithmetic-clamping-diagram-fallback-flagging: done
   epic-4-retrospective: optional
 
-  epic-5: backlog
-  5-1-split-screen-evaluation-workbench-with-synchronized-pdf-high: backlog
-  5-2-single-click-overrides-keyboard-shortcuts-immutable-audit-lo: backlog
-  5-3-batch-finalization-provisional-to-approved-state-transition: backlog
+  epic-5: done
+  5-1-split-screen-evaluation-workbench-with-synchronized-pdf-high: done
+  5-2-single-click-overrides-keyboard-shortcuts-immutable-audit-lo: done
+  5-3-batch-finalization-provisional-to-approved-state-transition: done
   epic-5-retrospective: optional
 
   epic-6: backlog
