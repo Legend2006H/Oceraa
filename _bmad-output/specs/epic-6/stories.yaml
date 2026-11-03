@@ -1,0 +1,35 @@
+- id: "6-1"
+  title: "Student Secure Result Access via College Email OTP Magic-Link"
+  description: >-
+    Provide passwordless student result authentication via 6-digit cryptographic OTP
+    sent to college email with rate limiting and scoped read-only tokens.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Endpoints POST /api/v1/auth/student/request-otp, POST /api/v1/auth/student/verify-otp;
+    6-digit cryptographic OTP (10-min expiry, max 3 attempts before 15-min lockout);
+    scoped student JWT for enrolled assessment results; tests in tests/test_student_otp.py.
+
+- id: "6-2"
+  title: "Question-Wise Marksheet & Evidence Viewer (Mobile-First)"
+  description: >-
+    Build mobile-first marksheet displaying scanned booklet pages, question-wise approved marks,
+    and teacher comments with provisional AI scrubbing and scoped S3 access.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Mobile-responsive view (375px) with collapsible question cards, approved marks/remarks,
+    pre-signed short-lived PDF URLs, ensuring provisional AI tags are completely scrubbed;
+    component tests in Vitest and React Testing Library.
+
+- id: "6-3"
+  title: "5-Day Clarification Inquiry Submission & Teacher Inbox"
+  description: >-
+    Enable 5-day post-publication clarification inquiries for up to 2 questions with teacher
+    resolution inbox and real-time marksheet score updates.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Table reevaluation_inquiries; inquiry submission endpoint limited to 5 calendar days and
+    max 2 questions per student; teacher inquiry resolution inbox (T-8) to accept/dismiss with note;
+    automated tests in tests/test_inquiries.py.
