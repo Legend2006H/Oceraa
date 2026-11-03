@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+import secrets
 import uuid
 from typing import Any, Dict
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -6,14 +8,25 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import (
     get_current_active_user,
+    get_current_student,
     get_db,
     require_role,
     verify_tenant_access,
 )
 from app.core.security import create_access_token, verify_password
 from app.models.institution import Institution
+from app.models.otp import StudentOTP
 from app.models.user import User, UserRole
-from app.schemas.auth import LoginRequest, TokenResponse, UserRead
+from app.schemas.auth import (
+    LoginRequest,
+    StudentOTPRequest,
+    StudentOTPRequestResponse,
+    StudentOTPVerifyRequest,
+    StudentTokenResponse,
+    TokenResponse,
+    UserRead,
+)
+from app.services.email_service import send_student_otp_email
 
 router = APIRouter()
 
@@ -107,3 +120,237 @@ def tenant_isolated_route(
         "institution_id": str(institution_id),
         "user_id": str(current_user.id),
     }
+
+
+@router.post(
+    "/student/request-otp",
+    response_model=StudentOTPRequestResponse,
+    status_code=status.HTTP_200_OK,
+)
+def request_student_otp(
+    payload: StudentOTPRequest,
+    db: Session = Depends(get_db),
+):
+    email = payload.email.strip().lower()
+
+    # Look up registered student
+    student = (
+        db.query(User)
+        .filter(
+            func.lower(User.email) == email,
+            User.role == UserRole.STUDENT.value,
+        )
+        .first()
+    )
+
+    if not student:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student account not found",
+        )
+
+    if not student.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Inactive user",
+        )
+
+    now = datetime.now(timezone.utc)
+
+    # Check active lockout
+    latest_locked = (
+        db.query(StudentOTP)
+        .filter(
+            StudentOTP.student_id == student.id,
+            StudentOTP.locked_until.isnot(None),
+        )
+        .order_by(StudentOTP.locked_until.desc())
+        .first()
+    )
+    if latest_locked and latest_locked.locked_until:
+        locked_until = latest_locked.locked_until
+        if locked_until.tzinfo is None:
+            locked_until = locked_until.replace(tzinfo=timezone.utc)
+        if locked_until > now:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Account temporarily locked due to excessive failed attempts. Please try again later.",
+            )
+
+    # Invalidate previous unused OTPs for this student
+    db.query(StudentOTP).filter(
+        StudentOTP.student_id == student.id,
+        StudentOTP.is_used.is_(False),
+        StudentOTP.expires_at > now,
+    ).update({"expires_at": now})
+
+    # Generate 6-digit cryptographic numeric OTP (000000-999999)
+    code_int = secrets.randbelow(1_000_000)
+    otp_code = f"{code_int:06d}"
+    expires_at = now + timedelta(minutes=10)
+
+    otp_record = StudentOTP(
+        student_id=student.id,
+        email=student.email,
+        otp_code=otp_code,
+        attempts=0,
+        is_used=False,
+        expires_at=expires_at,
+        locked_until=None,
+        created_at=now,
+    )
+    db.add(otp_record)
+    db.commit()
+
+    # Send via email service stub
+    send_student_otp_email(
+        email=student.email,
+        otp_code=otp_code,
+        student_name=student.full_name,
+    )
+
+    return StudentOTPRequestResponse(
+        message="OTP sent successfully to registered email",
+        email=student.email,
+    )
+
+
+@router.post(
+    "/student/verify-otp",
+    response_model=StudentTokenResponse,
+    status_code=status.HTTP_200_OK,
+)
+def verify_student_otp(
+    payload: StudentOTPVerifyRequest,
+    db: Session = Depends(get_db),
+):
+    email = payload.email.strip().lower()
+
+    # 1. Look up student
+    student = (
+        db.query(User)
+        .filter(
+            func.lower(User.email) == email,
+            User.role == UserRole.STUDENT.value,
+        )
+        .first()
+    )
+
+    if not student:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student account not found",
+        )
+
+    if not student.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Inactive user",
+        )
+
+    now = datetime.now(timezone.utc)
+
+    # 2. Check active lockout
+    latest_locked = (
+        db.query(StudentOTP)
+        .filter(
+            StudentOTP.student_id == student.id,
+            StudentOTP.locked_until.isnot(None),
+        )
+        .order_by(StudentOTP.locked_until.desc())
+        .first()
+    )
+    if latest_locked and latest_locked.locked_until:
+        locked_until = latest_locked.locked_until
+        if locked_until.tzinfo is None:
+            locked_until = locked_until.replace(tzinfo=timezone.utc)
+        if locked_until > now:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Account temporarily locked due to excessive failed attempts. Please try again later.",
+            )
+
+    # 3. Fetch latest active OTP for the student first
+    latest_otp = (
+        db.query(StudentOTP)
+        .filter(
+            StudentOTP.student_id == student.id,
+        )
+        .order_by(StudentOTP.created_at.desc(), StudentOTP.id.desc())
+        .first()
+    )
+
+    if not latest_otp:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OTP has expired. Please request a new OTP.",
+        )
+
+    if latest_otp.is_used:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OTP has already been used. Please request a new OTP.",
+        )
+
+    expires_at = latest_otp.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OTP has expired. Please request a new OTP.",
+        )
+
+    # 4. Compare submitted code with active OTP using constant-time comparison
+    submitted_code = payload.otp_code.strip()
+    if not secrets.compare_digest(latest_otp.otp_code, submitted_code):
+        latest_otp.attempts += 1
+        if latest_otp.attempts >= 3:
+            latest_otp.locked_until = now + timedelta(minutes=15)
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Maximum verification attempts exceeded. Account locked for 15 minutes.",
+            )
+        else:
+            db.commit()
+            remaining = 3 - latest_otp.attempts
+            attempt_str = "attempt" if remaining == 1 else "attempts"
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid OTP code. {remaining} {attempt_str} remaining.",
+            )
+
+    # 5. Successful verification
+    latest_otp.is_used = True
+    latest_otp.locked_until = None
+    # Clear any lockout on this student's OTP records
+    db.query(StudentOTP).filter(
+        StudentOTP.student_id == student.id
+    ).update({"locked_until": None})
+    db.commit()
+
+    access_token = create_access_token(
+        data={
+            "sub": str(student.id),
+            "institution_id": str(student.institution_id),
+            "role": UserRole.STUDENT.value,
+            "scope": "student:results:read",
+            "token_type": "student_access",
+        }
+    )
+
+    return StudentTokenResponse(
+        access_token=access_token,
+        token_type="bearer",
+        role=UserRole.STUDENT.value,
+        scope="student:results:read",
+        user=UserRead.model_validate(student),
+    )
+
+
+@router.get("/student/me", response_model=UserRead)
+def read_current_student(
+    current_student: User = Depends(get_current_student),
+):
+    return UserRead.model_validate(current_student)

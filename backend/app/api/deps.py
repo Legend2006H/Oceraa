@@ -84,3 +84,72 @@ def verify_tenant_access(
             detail="Cross-tenant access forbidden",
         )
     return current_user
+
+
+def get_current_student(
+    db: Session = Depends(get_db),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
+) -> User:
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    if credentials is None:
+        raise credentials_exception
+
+    token = credentials.credentials
+    try:
+        payload = decode_access_token(token)
+        user_id_str: Optional[str] = payload.get("sub")
+        if user_id_str is None:
+            raise credentials_exception
+        user_id = uuid.UUID(str(user_id_str))
+        token_role = payload.get("role")
+        token_scope = payload.get("scope")
+    except (PyJWTError, ValueError, AttributeError, TypeError):
+        raise credentials_exception
+
+    role_val = (
+        token_role.value if isinstance(token_role, UserRole) else str(token_role)
+    ) if token_role is not None else None
+
+    if role_val != UserRole.STUDENT.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions",
+        )
+
+    if isinstance(token_scope, list):
+        has_scope = "student:results:read" in token_scope
+    elif isinstance(token_scope, str):
+        has_scope = "student:results:read" in token_scope.split()
+    else:
+        has_scope = False
+
+    if not has_scope:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions",
+        )
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise credentials_exception
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Inactive user",
+        )
+
+    user_role = (
+        user.role.value if isinstance(user.role, UserRole) else str(user.role)
+    )
+    if user_role != UserRole.STUDENT.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient permissions",
+        )
+
+    return user

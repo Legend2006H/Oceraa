@@ -9,6 +9,7 @@ from app.models.evaluation import (
     ProvisionalJudgment,
 )
 from app.models.institution import Institution
+from app.models.otp import StudentOTP
 from app.models.user import User, UserRole
 
 __all__ = [
@@ -24,6 +25,7 @@ __all__ = [
     "ProvisionalJudgment",
     "Question",
     "RubricCriteria",
+    "StudentOTP",
     "TriageStatus",
     "User",
     "UserRole",

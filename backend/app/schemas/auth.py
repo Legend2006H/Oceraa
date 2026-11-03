@@ -31,9 +31,33 @@ class TokenResponse(BaseModel):
     user: UserRead
 
 
+class StudentOTPRequest(BaseModel):
+    email: str
+
+
+class StudentOTPRequestResponse(BaseModel):
+    message: str = "OTP sent successfully to registered email"
+    email: str
+
+
+class StudentOTPVerifyRequest(BaseModel):
+    email: str
+    otp_code: str
+
+
+class StudentTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    role: str = "STUDENT"
+    scope: str = "student:results:read"
+    user: UserRead
+
+
 class TokenPayload(BaseModel):
     sub: Optional[str] = None
     institution_id: Optional[str] = None
     role: Optional[str] = None
+    scope: Optional[str] = None
+    token_type: Optional[str] = None
     exp: Optional[int] = None
     iat: Optional[int] = None

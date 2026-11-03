@@ -47,6 +47,7 @@ class User(Base):
     taught_courses = relationship("Course", back_populates="instructor", foreign_keys="Course.instructor_id")
     enrollments = relationship("Enrollment", back_populates="student", foreign_keys="Enrollment.student_id")
     created_assessments = relationship("Assessment", back_populates="teacher", foreign_keys="Assessment.teacher_id")
+    otps = relationship("StudentOTP", back_populates="student", cascade="all, delete-orphan")
 
     __table_args__ = (
         UniqueConstraint("institution_id", "email", name="uq_institution_email"),
