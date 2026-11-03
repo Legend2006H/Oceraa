@@ -105,6 +105,30 @@ export const StudentMarksheetViewer: React.FC<StudentMarksheetViewerProps> = ({
     }));
   };
 
+  const handleInquirySubmit = async (approvedMarkId: string, studentNote: string) => {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (authToken) {
+      headers['Authorization'] = `Bearer ${authToken}`;
+    }
+    const res = await fetch('/api/v1/student/inquiries', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        approved_mark_id: approvedMarkId,
+        student_note: studentNote,
+      }),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => null);
+      throw new Error(errData?.detail || 'Failed to submit inquiry');
+    }
+    if (assessmentId || bookletId) {
+      fetchMarksheet();
+    }
+  };
+
   const handleExpandAll = () => {
     if (!data?.questions) return;
     const allExpanded: Record<number, boolean> = {};
@@ -291,6 +315,8 @@ export const StudentMarksheetViewer: React.FC<StudentMarksheetViewerProps> = ({
                 question={q}
                 isExpanded={Boolean(expandedCards[q.question_number])}
                 onToggle={() => toggleCard(q.question_number)}
+                onSubmitInquiry={handleInquirySubmit}
+                assessmentPublishedAt={assessment?.published_at || undefined}
               />
             ))}
           </div>

@@ -321,4 +321,125 @@ describe('StudentMarksheetViewer Component', () => {
       expect(screen.getByTestId('assessment-title')).toHaveTextContent('Mid-Term Examination: Algorithms');
     });
   });
+
+  it('renders inquiry button and allows student to submit clarification inquiry', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'new-inquiry', status: 'OPEN' }),
+    });
+    global.fetch = fetchMock;
+
+    render(<StudentMarksheetViewer initialData={mockMarksheetData} />);
+
+    // Click "Request Clarification" on Question 1
+    const requestBtn = screen.getByTestId('btn-request-inquiry-q1');
+    expect(requestBtn).toBeInTheDocument();
+    await user.click(requestBtn);
+
+    // Form should appear
+    expect(screen.getByTestId('inquiry-form-q1')).toBeInTheDocument();
+    const textarea = screen.getByTestId('input-inquiry-note-q1');
+    const submitBtn = screen.getByTestId('btn-submit-inquiry-q1');
+
+    // Submit is disabled for empty note
+    expect(submitBtn).toBeDisabled();
+
+    // Type note
+    await user.type(textarea, 'Please check rotation 2 on page 2.');
+    expect(screen.getByTestId('char-counter-q1')).toHaveTextContent('34 / 300');
+    expect(submitBtn).not.toBeDisabled();
+
+    // Submit
+    await user.click(submitBtn);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/student/inquiries',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            approved_mark_id: 'mark-uuid-1',
+            student_note: 'Please check rotation 2 on page 2.',
+          }),
+        })
+      );
+    });
+
+    // Inquiry status badge should now display OPEN
+    expect(screen.getByTestId('inquiry-status-q1')).toHaveTextContent('OPEN');
+  });
+
+  it('renders expired notice when publication date is beyond 5 days', () => {
+    const expiredData: StudentMarksheetResponse = {
+      ...mockMarksheetData,
+      questions: [
+        {
+          ...mockMarksheetData.questions[0],
+          approved_mark: {
+            ...mockMarksheetData.questions[0].approved_mark!,
+            approved_at: '2026-10-20T10:00:00Z', // 14 days ago
+          },
+        },
+      ],
+    };
+
+    render(<StudentMarksheetViewer initialData={expiredData} />);
+
+    expect(screen.getByTestId('inquiry-expired-notice-q1')).toHaveTextContent(
+      'Clarification inquiry period has expired (limited to 5 calendar days from publication).'
+    );
+    expect(screen.queryByTestId('btn-request-inquiry-q1')).not.toBeInTheDocument();
+  });
+
+  it('allows inquiry when approved_at is >5 days ago but assessment.published_at is within 5 days', () => {
+    const publishedRecentData: StudentMarksheetResponse = {
+      ...mockMarksheetData,
+      assessment: {
+        ...mockMarksheetData.assessment,
+        published_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // Published 1 day ago
+      },
+      questions: [
+        {
+          ...mockMarksheetData.questions[0],
+          approved_mark: {
+            ...mockMarksheetData.questions[0].approved_mark!,
+            approved_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(), // Approved 7 days ago
+          },
+        },
+      ],
+    };
+
+    render(<StudentMarksheetViewer initialData={publishedRecentData} />);
+
+    expect(screen.getByTestId('btn-request-inquiry-q1')).toBeInTheDocument();
+    expect(screen.queryByTestId('inquiry-expired-notice-q1')).not.toBeInTheDocument();
+  });
+
+  it('renders inquiry status badges and teacher response when inquiry exists', () => {
+    const dataWithInquiry: StudentMarksheetResponse = {
+      ...mockMarksheetData,
+      questions: [
+        {
+          ...mockMarksheetData.questions[0],
+          inquiry: {
+            id: 'inq-resolved-1',
+            status: 'RESOLVED',
+            student_note: 'Please check AVL tree step 3.',
+            teacher_response: 'Verified diagram, adjusted mark from 18.5 to 20.0.',
+            created_at: '2026-11-03T11:00:00Z',
+            resolved_at: '2026-11-03T13:00:00Z',
+          },
+        },
+      ],
+    };
+
+    render(<StudentMarksheetViewer initialData={dataWithInquiry} />);
+
+    expect(screen.getByTestId('inquiry-status-q1')).toHaveTextContent('RESOLVED');
+    expect(screen.getByTestId('inquiry-note-q1')).toHaveTextContent('Please check AVL tree step 3.');
+    expect(screen.getByTestId('teacher-response-q1')).toHaveTextContent(
+      'Verified diagram, adjusted mark from 18.5 to 20.0.'
+    );
+  });
 });

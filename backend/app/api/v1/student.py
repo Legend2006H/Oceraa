@@ -10,8 +10,9 @@ from app.core.storage import generate_presigned_url
 from app.models.assessment import Assessment, Question
 from app.models.booklet import Booklet, TriageStatus
 from app.models.enrollment import Enrollment
-from app.models.evaluation import ApprovedMark
+from app.models.evaluation import ApprovedMark, ReevaluationInquiry
 from app.models.user import User
+from app.schemas.inquiry import StudentInquirySummary
 from app.schemas.student_marksheet import (
     StudentApprovedMarkRead,
     StudentAssessmentSummaryRead,
@@ -53,12 +54,23 @@ def _assemble_student_marksheet(
     )
     approved_marks_by_q = {m.question_id: m for m in approved_marks}
 
+    mark_ids = [m.id for m in approved_marks]
+    inquiries_by_mark = {}
+    if mark_ids:
+        inquiries = (
+            db.query(ReevaluationInquiry)
+            .filter(ReevaluationInquiry.approved_mark_id.in_(mark_ids))
+            .all()
+        )
+        inquiries_by_mark = {inq.approved_mark_id: inq for inq in inquiries}
+
     total_obtained = Decimal("0.0")
     question_marks: List[StudentQuestionMark] = []
 
     for q in questions:
         app_mark = approved_marks_by_q.get(q.id)
         student_mark_read: Optional[StudentApprovedMarkRead] = None
+        student_inquiry_summary: Optional[StudentInquirySummary] = None
         if app_mark:
             eval_name = app_mark.evaluator.full_name if app_mark.evaluator else None
             student_mark_read = StudentApprovedMarkRead(
@@ -72,6 +84,17 @@ def _assemble_student_marksheet(
             )
             total_obtained += Decimal(str(app_mark.final_score))
 
+            if app_mark.id in inquiries_by_mark:
+                inq = inquiries_by_mark[app_mark.id]
+                student_inquiry_summary = StudentInquirySummary(
+                    id=inq.id,
+                    status=inq.status,
+                    student_note=inq.student_note,
+                    teacher_response=inq.teacher_response,
+                    created_at=inq.created_at,
+                    resolved_at=inq.resolved_at,
+                )
+
         question_marks.append(
             StudentQuestionMark(
                 question_id=q.id,
@@ -81,6 +104,7 @@ def _assemble_student_marksheet(
                 blooms_level=q.blooms_level,
                 text_prompt=q.text_prompt,
                 approved_mark=student_mark_read,
+                inquiry=student_inquiry_summary,
             )
         )
 
@@ -105,6 +129,7 @@ def _assemble_student_marksheet(
         title=assessment.title,
         total_marks=total_assessment_marks,
         status=assessment.status,
+        published_at=assessment.published_at,
         total_obtained_marks=total_obtained,
         percentage=percentage,
     )

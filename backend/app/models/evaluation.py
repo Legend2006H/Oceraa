@@ -1,3 +1,4 @@
+import enum
 import uuid
 from typing import Optional
 from datetime import datetime, timezone
@@ -20,6 +21,12 @@ from sqlalchemy.orm import Session, relationship
 from sqlalchemy.types import JSON
 
 from app.db.base import Base
+
+
+class InquiryStatus(str, enum.Enum):
+    OPEN = "OPEN"
+    RESOLVED = "RESOLVED"
+    DISMISSED = "DISMISSED"
 
 
 class ExtractedSegment(Base):
@@ -153,6 +160,12 @@ class ApprovedMark(Base):
         cascade="all, delete-orphan",
         order_by="MarkRevisionAudit.timestamp",
     )
+    inquiries = relationship(
+        "ReevaluationInquiry",
+        back_populates="approved_mark",
+        cascade="all, delete-orphan",
+        order_by="ReevaluationInquiry.created_at",
+    )
 
     __table_args__ = (
         UniqueConstraint("booklet_id", "question_id", name="uq_approved_marks_booklet_question"),
@@ -229,3 +242,51 @@ def block_audit_update(mapper, connection, target):
 @event.listens_for(MarkRevisionAudit, "before_delete")
 def block_audit_delete(mapper, connection, target):
     raise ValueError("mark_revision_audits is strictly append-only; delete operations are denied.")
+
+
+class ReevaluationInquiry(Base):
+    __tablename__ = "reevaluation_inquiries"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    approved_mark_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("approved_marks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    student_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    student_note = Column(String(300), nullable=False)
+    status = Column(String(50), default=InquiryStatus.OPEN.value, nullable=False)
+    teacher_response = Column(Text, nullable=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    approved_mark = relationship("ApprovedMark", back_populates="inquiries")
+    student = relationship("User", foreign_keys=[student_id])
+
+    __table_args__ = (
+        UniqueConstraint("approved_mark_id", name="uq_reevaluation_inquiries_approved_mark"),
+        CheckConstraint(
+            "status IN ('OPEN', 'RESOLVED', 'DISMISSED')",
+            name="ck_reevaluation_inquiries_status",
+        ),
+        CheckConstraint(
+            "length(student_note) >= 1 AND length(student_note) <= 300",
+            name="ck_reevaluation_inquiries_student_note_length",
+        ),
+    )
+
+    def __repr__(self) -> str:
+        return (
+            f"<ReevaluationInquiry(id={self.id}, mark_id={self.approved_mark_id}, "
+            f"student_id={self.student_id}, status={self.status})>"
+        )

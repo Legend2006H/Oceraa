@@ -1,3 +1,5 @@
+import { StudentInquirySummary } from './inquiry';
+
 export interface StudentApprovedMark {
   id: string;
   booklet_id: string;
@@ -16,6 +18,7 @@ export interface StudentQuestionMark {
   blooms_level: string;
   text_prompt?: string | null;
   approved_mark?: StudentApprovedMark | null;
+  inquiry?: StudentInquirySummary | null;
 }
 
 export interface StudentBookletDetail {
@@ -33,6 +36,7 @@ export interface StudentAssessmentSummary {
   title: string;
   total_marks: number | string;
   status: string;
+  published_at?: string | null;
   total_obtained_marks: number | string;
   percentage: number | string;
 }

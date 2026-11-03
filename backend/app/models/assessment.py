@@ -44,6 +44,7 @@ class Assessment(Base):
     title = Column(String(255), nullable=False)
     total_marks = Column(Numeric(5, 2), nullable=False)
     status = Column(String(50), default=AssessmentStatus.DRAFT.value, nullable=False)
+    published_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

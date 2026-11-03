@@ -5,8 +5,10 @@ from app.models.enrollment import Enrollment
 from app.models.evaluation import (
     ApprovedMark,
     ExtractedSegment,
+    InquiryStatus,
     MarkRevisionAudit,
     ProvisionalJudgment,
+    ReevaluationInquiry,
 )
 from app.models.institution import Institution
 from app.models.otp import StudentOTP
@@ -20,10 +22,12 @@ __all__ = [
     "Course",
     "Enrollment",
     "ExtractedSegment",
+    "InquiryStatus",
     "Institution",
     "MarkRevisionAudit",
     "ProvisionalJudgment",
     "Question",
+    "ReevaluationInquiry",
     "RubricCriteria",
     "StudentOTP",
     "TriageStatus",

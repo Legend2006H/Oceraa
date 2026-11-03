@@ -4,6 +4,8 @@ from typing import List, Optional
 import uuid
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.inquiry import StudentInquirySummary
+
 
 class StudentApprovedMarkRead(BaseModel):
     id: uuid.UUID
@@ -25,6 +27,7 @@ class StudentQuestionMark(BaseModel):
     blooms_level: str
     text_prompt: Optional[str] = None
     approved_mark: Optional[StudentApprovedMarkRead] = None
+    inquiry: Optional[StudentInquirySummary] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -46,6 +49,7 @@ class StudentAssessmentSummaryRead(BaseModel):
     title: str
     total_marks: Decimal
     status: str
+    published_at: Optional[datetime] = None
     total_obtained_marks: Decimal
     percentage: Decimal
 
