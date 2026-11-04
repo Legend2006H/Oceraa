@@ -17,6 +17,7 @@ from app.models.booklet import Booklet, TriageStatus
 from app.models.course import Course
 from app.models.evaluation import ApprovedMark, ExtractedSegment
 from app.models.user import User, UserRole
+from app.schemas.analytics import AssessmentAnalyticsResponse
 from app.schemas.assessment import (
     AssessmentBatchFinalizeResponse,
     AssessmentCreate,
@@ -26,6 +27,7 @@ from app.schemas.assessment import (
 )
 from app.schemas.booklet import AssessmentTriageResponse
 from app.schemas.intake import ScanUploadResponse
+from app.services.analytics_service import compute_assessment_analytics
 from app.services.intake_service import validate_pdf_preflight
 from app.services.nba_export_service import generate_nba_export_bytes
 from app.services.segmentation_service import run_segmentation_task
@@ -668,6 +670,85 @@ def export_nba(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers=headers,
     )
+
+
+@router.get(
+    "/{id}/analytics",
+    response_model=AssessmentAnalyticsResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get cohort difficulty and misconception analytics for an assessment",
+)
+@router.get(
+    "/{id}/analytics/",
+    response_model=AssessmentAnalyticsResponse,
+    status_code=status.HTTP_200_OK,
+    include_in_schema=False,
+)
+def get_assessment_analytics(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Cohort performance analytics, question facility difficulty indices, deduction rates,
+    and clustered misconception themes. Strictly restricted to assigned course instructor
+    and institution admin, scrubbed of all student PII.
+    """
+    # 1. RBAC check for allowed roles (reject students with 403)
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if user_role not in (UserRole.TEACHER.value, UserRole.INSTITUTION_ADMIN.value):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: insufficient role permissions",
+        )
+
+    # 2. Fetch assessment with course and questions
+    assessment = (
+        db.query(Assessment)
+        .options(
+            selectinload(Assessment.course).selectinload(Course.institution),
+            selectinload(Assessment.questions).selectinload(Question.rubric_criteria),
+        )
+        .filter(Assessment.id == id)
+        .first()
+    )
+    if not assessment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found",
+        )
+
+    # 3. Multi-tenant boundary check
+    if assessment.course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # 4. Ownership check: assigned instructor or institution admin
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and assessment.course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can access assessment analytics",
+        )
+
+    # 5. Assessment questions check
+    if not assessment.questions:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Assessment has no questions defined",
+        )
+
+    # 6. Compute and return cohort analytics
+    return compute_assessment_analytics(db=db, assessment=assessment)
+
 
 
 def get_course_assessments_helper(
