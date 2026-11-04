@@ -7,8 +7,11 @@ import litellm
 
 from app.core.config import settings
 from app.evaluation.provider import (
+    AirGappedEgressError,
     InvalidPromptError,
     LLMProvider,
+    LocalInferenceConnectionError,
+    LocalInferenceProvider,
     MockLLMProvider,
     ModelGatewayError,
     RateLimitExceededError,
@@ -196,7 +199,60 @@ def get_llm_provider(
     Pluggable factory returning an instance of LLMProvider.
     Reads settings.MODEL_PROVIDER by default, supporting dynamic switching
     (e.g., 'gemini/gemini-1.5-pro', 'gpt-4o', 'claude-3-5-sonnet', or 'mock').
+    Dynamically routes to LocalInferenceProvider when LOCAL_INFERENCE_ENDPOINT
+    is set or endpoint is provided, enforcing strict air-gapped zero-egress controls.
     """
+    endpoint = kwargs.pop("endpoint", None) or settings.LOCAL_INFERENCE_ENDPOINT
+    allow_fallback = kwargs.pop(
+        "allow_fallback", settings.LOCAL_INFERENCE_ALLOW_FALLBACK
+    )
+    fallback_provider = kwargs.pop("fallback_provider", None)
+
+    if endpoint:
+        litellm_allowed_kwargs = {"initial_delay", "max_delay", "max_attempts", "sleep_fn"}
+        litellm_kwargs = {k: v for k, v in kwargs.items() if k in litellm_allowed_kwargs}
+
+        if allow_fallback and fallback_provider is None:
+            fallback_provider = LiteLLMGateway(
+                model=settings.MODEL_PROVIDER, **litellm_kwargs
+            )
+
+        # Check if caller explicitly requested an external cloud model
+        if model is not None:
+            if model == "mock" or model.startswith("mock"):
+                return MockLLMProvider(provider_name=model, **kwargs)
+
+            cloud_prefixes = ("gemini", "gpt", "claude", "anthropic", "azure")
+            is_cloud = any(model.lower().startswith(p) for p in cloud_prefixes)
+            if is_cloud:
+                if not allow_fallback:
+                    raise AirGappedEgressError(
+                        f"External cloud model '{model}' is disallowed under air-gapped isolation "
+                        f"(LOCAL_INFERENCE_ENDPOINT is configured and allow_fallback=False)"
+                    )
+                # Fallback allowed: use specified cloud model as fallback provider
+                fallback_provider = LiteLLMGateway(model=model, **litellm_kwargs)
+                return LocalInferenceProvider(
+                    endpoint=endpoint,
+                    model=settings.LOCAL_INFERENCE_MODEL,
+                    allow_fallback=allow_fallback,
+                    fallback_provider=fallback_provider,
+                    **kwargs,
+                )
+
+            target_model = model
+        else:
+            target_model = settings.LOCAL_INFERENCE_MODEL
+
+        return LocalInferenceProvider(
+            endpoint=endpoint,
+            model=target_model,
+            allow_fallback=allow_fallback,
+            fallback_provider=fallback_provider,
+            **kwargs,
+        )
+
+    # Standard cloud or mock routing when no local inference endpoint configured
     target_model = model or settings.MODEL_PROVIDER
 
     if not target_model:

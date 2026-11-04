@@ -12,8 +12,11 @@ from app.evaluation.pii import (
     strip_student_pii,
 )
 from app.evaluation.provider import (
+    AirGappedEgressError,
     InvalidPromptError,
     LLMProvider,
+    LocalInferenceConnectionError,
+    LocalInferenceProvider,
     MockLLMProvider,
     ModelGatewayError,
     RateLimitExceededError,
@@ -36,6 +39,9 @@ __all__ = [
     "LLMProvider",
     "MockLLMProvider",
     "LiteLLMGateway",
+    "LocalInferenceProvider",
+    "AirGappedEgressError",
+    "LocalInferenceConnectionError",
     "RateLimitedEvaluationQueue",
     "ModelGatewayError",
     "RateLimitExceededError",
