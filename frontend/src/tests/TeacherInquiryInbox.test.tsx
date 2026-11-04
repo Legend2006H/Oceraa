@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TeacherInquiryInbox } from '../components/TeacherInbox/TeacherInquiryInbox';
 import { InquiryRead } from '../types/inquiry';
@@ -198,7 +197,7 @@ describe('TeacherInquiryInbox Component', () => {
   });
 
   it('fetches inquiries from API when initialInquiries is not passed', async () => {
-    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
       json: async () => mockInquiries,
     } as any);

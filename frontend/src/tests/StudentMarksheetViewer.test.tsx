@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StudentMarksheetViewer } from '../components/StudentMarksheet/StudentMarksheetViewer';
 import { StudentMarksheetResponse } from '../types/studentMarksheet';
@@ -264,7 +263,7 @@ describe('StudentMarksheetViewer Component', () => {
       ok: true,
       json: async () => mockMarksheetData,
     });
-    global.fetch = fetchMock;
+    globalThis.fetch = fetchMock;
 
     render(
       <StudentMarksheetViewer
@@ -294,7 +293,7 @@ describe('StudentMarksheetViewer Component', () => {
       status: 404,
       json: async () => ({ detail: 'No marksheet found for this assessment' }),
     });
-    global.fetch = fetchMock;
+    globalThis.fetch = fetchMock;
 
     render(
       <StudentMarksheetViewer
@@ -328,7 +327,7 @@ describe('StudentMarksheetViewer Component', () => {
       ok: true,
       json: async () => ({ id: 'new-inquiry', status: 'OPEN' }),
     });
-    global.fetch = fetchMock;
+    globalThis.fetch = fetchMock;
 
     render(<StudentMarksheetViewer initialData={mockMarksheetData} />);
 

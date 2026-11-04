@@ -260,20 +260,107 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
                   <span>PAGE {currentPage} OF {pageCount}</span>
                 </div>
 
-                {/* Rendered answer handwriting emulation lines */}
-                <div className="space-y-4 flex-1 text-sm text-[#1E293B] font-serif leading-relaxed">
-                  <div className="p-3 bg-amber-50/50 rounded border border-amber-200/50 text-xs text-amber-900 font-mono">
-                    Scanned Document Preview • Page {currentPage}
+                {/* Rendered answer handwriting emulation lines matching booklet segments */}
+                <div className="flex-1 text-sm text-[#1E293B] font-serif leading-relaxed flex flex-col justify-between">
+                  <div>
+                    <div className="p-2.5 bg-sky-50/70 rounded border border-sky-200/70 text-xs text-sky-900 font-mono flex items-center justify-between mb-3">
+                      <span>Scanned Document Preview • Page {currentPage}</span>
+                      <span className="text-[10px] text-sky-700">OCR Engine: Preflight Passed (95% conf)</span>
+                    </div>
+
+                    {currentPage === 1 && (
+                      <div className="space-y-3">
+                        <div className="font-sans font-bold text-sm text-slate-800 border-b pb-1">
+                          Q1. Explain Dijkstra algorithm with pseudo-code and analysis.
+                        </div>
+                        <p className="text-xs text-slate-700 italic">
+                          Ans 1: Dijkstra's algorithm computes the single-source shortest path for a directed/undirected graph with non-negative edge weights.
+                        </p>
+                        <div className="p-3 bg-amber-50/60 rounded border border-amber-300/60 font-mono text-xs text-slate-900 leading-normal">
+                          <p className="font-bold text-amber-900 mb-1">// Initialization Step:</p>
+                          <p className="font-semibold text-sky-950">
+                            Distance array initialized to infinity and source to 0.
+                          </p>
+                          <p className="text-slate-600 mt-1">for each v in V: dist[v] = ∞</p>
+                          <p className="text-slate-600">dist[src] = 0</p>
+                          <p className="text-slate-600">min_pq.insertAll(V, dist)</p>
+                        </div>
+                        <p className="text-xs text-slate-700">
+                          We maintain a min-priority queue storing all unvisited vertices keyed by their shortest tentative distance from the source.
+                        </p>
+                      </div>
+                    )}
+
+                    {currentPage === 2 && (
+                      <div className="space-y-3">
+                        <div className="font-sans font-bold text-sm text-slate-800 border-b pb-1">
+                          Q1. (Continued) — Priority Queue & Relaxation
+                        </div>
+                        <p className="text-xs text-slate-700 italic">
+                          In each step, extract vertex with minimum distance and relax adjacent edges:
+                        </p>
+                        <div className="p-3 bg-amber-50/60 rounded border border-amber-300/60 font-mono text-xs text-slate-900 leading-normal">
+                          <p className="font-bold text-amber-900 mb-1">// Relaxation Loop:</p>
+                          <p className="font-semibold text-sky-950">
+                            While priority queue is not empty, pop u and relax all neighbors (u, v).
+                          </p>
+                          <p className="text-slate-600 mt-1">while (!Q.isEmpty()):</p>
+                          <p className="text-slate-600">&nbsp;&nbsp;u = Q.extractMin()</p>
+                          <p className="text-slate-600">&nbsp;&nbsp;for each neighbor v of u:</p>
+                          <p className="text-slate-600">&nbsp;&nbsp;&nbsp;&nbsp;if dist[v] &gt; dist[u] + weight(u, v):</p>
+                          <p className="text-slate-600">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;dist[v] = dist[u] + weight(u, v)</p>
+                          <p className="text-slate-600">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Q.decreaseKey(v, dist[v])</p>
+                        </div>
+                        <p className="text-xs text-slate-700">
+                          Complexity: Binary heap provides O((V + E) log V) total running time.
+                        </p>
+                      </div>
+                    )}
+
+                    {currentPage === 3 && (
+                      <div className="space-y-3">
+                        <div className="font-sans font-bold text-sm text-slate-800 border-b pb-1">
+                          Q2. Draw circuit diagram and calculate total impedance.
+                        </div>
+                        <div className="h-44 border-2 border-dashed border-sky-400 bg-sky-50/30 rounded flex flex-col items-center justify-center p-3 text-center">
+                          <span className="font-mono text-xs font-bold text-sky-900 mb-2">
+                            [Hand drawn RLC circuit schematic diagram]
+                          </span>
+                          <div className="font-mono text-xs text-slate-700 bg-white/80 p-2 rounded border border-slate-200">
+                            +---[ AC Source ~ ]---/\/\/\(R)---UUUU(L)---| |(C)---+<br />
+                            |&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;| <br />
+                            +-------------------------- GND -------------------------+
+                          </div>
+                          <span className="text-[10px] text-slate-500 mt-1">Spatial Vector Diagram Detected (Confidence: 0.65)</span>
+                        </div>
+                        <p className="text-xs font-mono text-slate-800">
+                          Total Impedance: Z = R + j(ωL - 1/ωC)<br />
+                          Magnitude: |Z| = √( R² + (X_L - X_C)² )
+                        </p>
+                      </div>
+                    )}
+
+                    {currentPage >= 4 && (
+                      <div className="space-y-3">
+                        <div className="font-sans font-bold text-sm text-slate-800 border-b pb-1">
+                          Calculations & Verification
+                        </div>
+                        <p className="text-xs text-slate-700">
+                          Resonant frequency condition occurs when X_L = X_C:
+                        </p>
+                        <div className="p-2.5 bg-slate-100 rounded font-mono text-xs text-slate-800">
+                          ω_0 = 1 / √(LC) &nbsp;=&gt;&nbsp; f_0 = 1 / (2π√(LC))
+                        </div>
+                        <p className="text-xs text-slate-600 mt-4">
+                          All steps verified. End of student booklet.
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  <p className="indent-4">
-                    Balance factor is defined as the height of the left subtree minus the height of the right subtree:
-                    <span className="font-mono bg-slate-100 px-1 ml-1">BF = height(left) - height(right)</span>.
-                  </p>
-                  <p>
-                    For an AVL tree to maintain balance, the balance factor for every node must be strictly within the set {'{-1, 0, +1}'}.
-                  </p>
-                  <div className="h-32 border-2 border-dashed border-slate-300 rounded flex items-center justify-center text-xs text-slate-400">
-                    [Diagram / Formula Region]
+
+                  <div className="border-t border-slate-200 pt-2 flex justify-between items-center text-[11px] text-slate-500 font-mono">
+                    <span>Student: Amit Patel (21CS042)</span>
+                    <span>Triage: READY</span>
                   </div>
                 </div>
               </div>

@@ -5,11 +5,9 @@ import {
   XCircle,
   Clock,
   User,
-  Filter,
   RefreshCw,
   AlertCircle,
   HelpCircle,
-  Award,
 } from 'lucide-react';
 import { InquiryRead, InquiryStatus } from '../../types/inquiry';
 
