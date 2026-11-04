@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     LLM_RETRY_MAX_DELAY: float = 30.0
     LLM_RETRY_MAX_ATTEMPTS: int = 4
 
+    # Local Air-Gapped Model Inference
+    LOCAL_INFERENCE_ENDPOINT: Optional[str] = None
+    LOCAL_INFERENCE_MODEL: str = "Qwen/Qwen2-VL-7B-Instruct"
+    LOCAL_INFERENCE_API_KEY: Optional[str] = None
+    LOCAL_INFERENCE_TIMEOUT: float = 60.0
+    LOCAL_INFERENCE_ALLOW_FALLBACK: bool = False
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
