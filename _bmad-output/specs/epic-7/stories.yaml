@@ -1,0 +1,22 @@
+- id: "7-1"
+  title: "Automated NBA/NAAC Course Outcome (CO) Excel Export Engine"
+  description: >-
+    Generate audit-ready NBA/NAAC Course Outcome attainment spreadsheets (.xlsx) with
+    question-to-CO mappings, institutional threshold calculations, and class percentages.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Endpoint GET /api/v1/assessments/{id}/export-nba; openpyxl spreadsheet generation
+    mapping questions to CO1-CO6 with attainment thresholds (>=60%); automated tests
+    in tests/test_nba_export.py.
+
+- id: "7-2"
+  title: "Question Difficulty & Cohort Misconception Analytics Dashboard"
+  description: >-
+    Provide cohort-level analytics on question difficulty and cluster common conceptual
+    deduction reasons without exposing individual student PII.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Endpoint GET /api/v1/assessments/{id}/analytics; difficulty index, average score
+    per question, clustered deduction themes; UI dashboard component; tests in tests/test_analytics.py.
