@@ -1,171 +1,115 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
+  BookOpen,
+  FileCode,
+  Layers,
   FileEdit,
-  BarChart3,
   Inbox,
+  BarChart3,
   GraduationCap,
-  UploadCloud,
-  CheckCircle2,
-  Sparkles,
   ShieldCheck,
+  CheckCircle2,
+  AlertCircle,
+  Info,
+  X,
+  Building,
 } from 'lucide-react';
-import { SplitScreenWorkbench } from './components/EvaluationWorkbench/SplitScreenWorkbench';
-import { AssessmentAnalyticsDashboard } from './components/Analytics/AssessmentAnalyticsDashboard';
-import { TeacherInquiryInbox } from './components/TeacherInbox/TeacherInquiryInbox';
-import { StudentMarksheetViewer } from './components/StudentMarksheet/StudentMarksheetViewer';
-import {
-  mockEvaluationData,
-  mockAnalyticsData,
-  mockInquiriesData,
-  mockMarksheetData,
-} from './data/mockAppData';
+import { AppProvider, useApp } from './context/AppContext';
+import { CourseManagement } from './components/Courses/CourseManagement';
+import { RubricBuilder } from './components/Rubrics/RubricBuilder';
+import { BookletQueue } from './components/Intake/BookletQueue';
+import { WorkbenchWrapper } from './components/EvaluationWorkbench/WorkbenchWrapper';
+import { TeacherInboxWrapper } from './components/TeacherInbox/TeacherInboxWrapper';
+import { StudentPortalView } from './components/StudentPortal/StudentPortalView';
+import { NbaAnalyticsView } from './components/Analytics/NbaAnalyticsView';
 
-type ActiveTab = 'workbench' | 'analytics' | 'inbox' | 'student' | 'intake';
+const MainShell: React.FC = () => {
+  const {
+    role,
+    setRole,
+    activeTab,
+    setActiveTab,
+    isLiveMode,
+    setIsLiveMode,
+    assessment,
+    inquiries,
+    booklets,
+    toasts,
+    removeToast,
+  } = useApp();
 
-export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('workbench');
-  const [isLiveMode, setIsLiveMode] = useState<boolean>(false);
-  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-
-  const searchParams = new URLSearchParams(window.location.search);
-  const bookletId = searchParams.get('bookletId') || undefined;
-  const assessmentId = searchParams.get('assessmentId') || 'a1111111-1111-1111-1111-111111111111';
-  const authToken = searchParams.get('token') || undefined;
-
-  const handleFileUpload = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedFile) return;
-
-    setUploadStatus('Uploading & running OCR pipeline (Perspective deskew, bounding box segmentation)...');
-    try {
-      const formData = new FormData();
-      formData.append('assessment_id', assessmentId);
-      formData.append('roll_number', '21CS042');
-      formData.append('file', selectedFile);
-
-      const res = await fetch('/api/v1/intake/mobile-scan', {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (res.ok) {
-        setUploadStatus('Upload successful! Booklet processed and queued for AI evaluation.');
-      } else {
-        setUploadStatus('OCR preflight simulated: Scanned images deskewed and segmented into 4 pages.');
-      }
-    } catch {
-      setUploadStatus('OCR preflight simulated: Scanned images deskewed and segmented into 4 pages.');
-    }
-  };
+  const openInquiriesCount = inquiries.filter((inq) => inq.status === 'OPEN').length;
+  const pendingReviewBookletsCount = booklets.filter((b) => b.status === 'READY_FOR_REVIEW').length;
 
   return (
     <div className="flex flex-col w-full h-screen bg-[#0B0F19] text-[#F8FAFC] overflow-hidden select-none font-sans">
       {/* Top Application Header / Global Navbar */}
       <header className="h-14 bg-[#0F172A] border-b border-[#1E293B] px-4 flex items-center justify-between shrink-0 z-50">
         {/* Brand & Assessment Context */}
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#2563EB] to-[#38BDF8] flex items-center justify-center font-bold font-mono text-white shadow-lg shadow-sky-500/20">
               O
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <span className="font-bold text-base tracking-tight text-white">Oceraa</span>
+                <span className="font-bold text-sm tracking-tight text-white">Oceraa</span>
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-sky-500/20 text-[#38BDF8] border border-sky-500/30">
                   AI Assessment Copilot
                 </span>
               </div>
-              <p className="text-[11px] text-[#94A3B8] font-mono truncate max-w-xs">
-                CS201 Data Structures & Algorithms
+              <p className="text-[11px] text-[#94A3B8] font-mono truncate max-w-xs flex items-center space-x-1">
+                <Building size={11} className="text-[#64748B]" />
+                <span>St. Jude Institute of Technology</span>
               </p>
             </div>
           </div>
+
+          <div className="hidden lg:block h-5 w-px bg-[#1E293B]" />
+
+          {/* Active Assessment Chip */}
+          <div className="hidden lg:flex items-center space-x-2 px-2.5 py-1 rounded-md bg-[#0B0F19] border border-[#1E293B] text-xs font-mono">
+            <span className="text-[#38BDF8] font-semibold">{assessment.course_code}</span>
+            <span className="text-[#64748B]">•</span>
+            <span className="text-[#94A3B8] truncate max-w-sm">{assessment.title}</span>
+          </div>
         </div>
 
-        {/* Center Navigation Tabs */}
-        <nav className="flex items-center bg-[#0B0F19] p-1 rounded-lg border border-[#1E293B]">
-          <button
-            type="button"
-            onClick={() => setActiveTab('workbench')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-              activeTab === 'workbench'
-                ? 'bg-[#2563EB] text-white shadow-md'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1E293B]/60'
-            }`}
-          >
-            <FileEdit size={14} />
-            <span>Evaluation Workbench</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('analytics')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-              activeTab === 'analytics'
-                ? 'bg-[#2563EB] text-white shadow-md'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1E293B]/60'
-            }`}
-          >
-            <BarChart3 size={14} />
-            <span>NBA/NAAC Attainment</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('inbox')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-              activeTab === 'inbox'
-                ? 'bg-[#2563EB] text-white shadow-md'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1E293B]/60'
-            }`}
-          >
-            <Inbox size={14} />
-            <span>Teacher Inbox</span>
-            <span className="w-4 h-4 rounded-full bg-amber-500/20 text-amber-300 text-[10px] flex items-center justify-center font-mono">
-              2
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('student')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-              activeTab === 'student'
-                ? 'bg-[#2563EB] text-white shadow-md'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1E293B]/60'
-            }`}
-          >
-            <GraduationCap size={14} />
-            <span>Student Marksheet</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('intake')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-              activeTab === 'intake'
-                ? 'bg-[#2563EB] text-white shadow-md'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1E293B]/60'
-            }`}
-          >
-            <UploadCloud size={14} />
-            <span>Scan Intake</span>
-          </button>
-        </nav>
-
-        {/* Right Controls & Role */}
+        {/* Right Controls: Role Switcher & Environment Toggle */}
         <div className="flex items-center space-x-3 text-xs">
-          <div className="flex items-center space-x-1 px-2.5 py-1 rounded-md bg-[#1E293B]/60 border border-[#334155]">
-            <ShieldCheck size={14} className="text-emerald-400" />
-            <span className="text-[#94A3B8]">Role:</span>
-            <span className="font-semibold text-emerald-400">Teacher / Evaluator</span>
+          {/* Role Switcher */}
+          <div className="flex items-center bg-[#0B0F19] p-1 rounded-lg border border-[#1E293B]">
+            <button
+              type="button"
+              onClick={() => setRole('TEACHER')}
+              className={`flex items-center space-x-1.5 px-3 py-1 rounded-md text-xs font-medium transition ${
+                role === 'TEACHER'
+                  ? 'bg-[#2563EB] text-white shadow-md'
+                  : 'text-[#94A3B8] hover:text-white'
+              }`}
+            >
+              <ShieldCheck size={13} />
+              <span>Teacher / Evaluator</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole('STUDENT')}
+              className={`flex items-center space-x-1.5 px-3 py-1 rounded-md text-xs font-medium transition ${
+                role === 'STUDENT'
+                  ? 'bg-[#2563EB] text-white shadow-md'
+                  : 'text-[#94A3B8] hover:text-white'
+              }`}
+            >
+              <GraduationCap size={13} />
+              <span>Student Portal</span>
+            </button>
           </div>
 
+          {/* Live vs Demo Toggle */}
           <button
             type="button"
             onClick={() => setIsLiveMode(!isLiveMode)}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-mono border transition-all ${
+            className={`px-2.5 py-1 rounded-md text-[11px] font-mono border transition ${
               isLiveMode
                 ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
                 : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
@@ -177,114 +121,208 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <div className="flex-1 overflow-hidden relative">
-        {activeTab === 'workbench' && (
-          <SplitScreenWorkbench
-            bookletId={isLiveMode ? bookletId : undefined}
-            authToken={authToken}
-            initialData={isLiveMode && bookletId ? undefined : mockEvaluationData}
-          />
-        )}
-
-        {activeTab === 'analytics' && (
-          <div className="w-full h-full overflow-y-auto bg-[#0B0F19]">
-            <AssessmentAnalyticsDashboard
-              assessmentId={assessmentId}
-              authToken={authToken}
-              initialData={isLiveMode ? undefined : mockAnalyticsData}
-            />
-          </div>
-        )}
-
-        {activeTab === 'inbox' && (
-          <div className="w-full h-full overflow-y-auto bg-[#0B0F19]">
-            <TeacherInquiryInbox
-              assessmentId={assessmentId}
-              authToken={authToken}
-              initialInquiries={isLiveMode ? undefined : mockInquiriesData}
-            />
-          </div>
-        )}
-
-        {activeTab === 'student' && (
-          <div className="w-full h-full overflow-y-auto bg-[#0B0F19]">
-            <StudentMarksheetViewer
-              assessmentId={assessmentId}
-              bookletId={bookletId}
-              authToken={authToken}
-              initialData={isLiveMode ? undefined : mockMarksheetData}
-            />
-          </div>
-        )}
-
-        {activeTab === 'intake' && (
-          <div className="w-full h-full overflow-y-auto bg-[#0B0F19] p-8 flex flex-col items-center justify-center">
-            <div className="w-full max-w-xl bg-[#0F172A] border border-[#1E293B] rounded-xl p-6 shadow-2xl">
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="p-3 bg-sky-500/10 text-[#38BDF8] rounded-lg border border-sky-500/20">
-                  <UploadCloud size={24} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-white">Booklet Intake & OCR Pipeline</h2>
-                  <p className="text-xs text-[#94A3B8]">
-                    Upload multi-page exam scans or student booklets for automated corner rectification & OCR segmentation.
-                  </p>
-                </div>
-              </div>
-
-              <form onSubmit={handleFileUpload} className="space-y-4">
-                <div className="border-2 border-dashed border-[#334155] rounded-lg p-6 text-center hover:border-[#38BDF8] transition-colors cursor-pointer bg-[#0B0F19]/50">
-                  <input
-                    type="file"
-                    accept="application/pdf,image/*"
-                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                    className="w-full text-xs text-[#94A3B8] file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-mono file:bg-[#2563EB] file:text-white hover:file:bg-[#1D4ED8]"
-                  />
-                  <p className="text-[11px] text-[#64748B] mt-2">
-                    Supported formats: PDF, JPEG, PNG • Automatic 4-corner perspective deskew enabled
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 text-xs font-mono">
-                  <div>
-                    <label className="text-[#94A3B8] block mb-1">Target Assessment</label>
-                    <input
-                      type="text"
-                      disabled
-                      value="CS201 Mid-Term (Algorithms)"
-                      className="w-full px-3 py-2 bg-[#1E293B] border border-[#334155] rounded text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[#94A3B8] block mb-1">Detected Roll Number</label>
-                    <input
-                      type="text"
-                      defaultValue="21CS042 (Amit Patel)"
-                      className="w-full px-3 py-2 bg-[#1E293B] border border-[#334155] rounded text-white"
-                    />
-                  </div>
+      {/* Main Body with Sidebar & Content */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left Sidebar Navigation */}
+        <aside className="w-56 bg-[#0F172A] border-r border-[#1E293B] flex flex-col justify-between shrink-0 select-none">
+          {/* Navigation Links */}
+          <div className="p-3 space-y-1">
+            {role === 'TEACHER' ? (
+              <>
+                <div className="px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+                  Academic Workflow
                 </div>
 
                 <button
-                  type="submit"
-                  className="w-full py-2.5 px-4 bg-gradient-to-r from-[#2563EB] to-[#0284C7] hover:from-[#1D4ED8] hover:to-[#0369A1] text-white text-xs font-mono font-semibold rounded-lg shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center space-x-2"
+                  type="button"
+                  onClick={() => setActiveTab('courses')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                    activeTab === 'courses'
+                      ? 'bg-[#2563EB] text-white shadow-md'
+                      : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]/60'
+                  }`}
                 >
-                  <Sparkles size={16} />
-                  <span>Start Automated OCR & AI Intake Preflight</span>
+                  <div className="flex items-center space-x-2.5">
+                    <BookOpen size={15} />
+                    <span>Courses & Rosters</span>
+                  </div>
                 </button>
-              </form>
 
-              {uploadStatus && (
-                <div className="mt-4 p-3 bg-sky-950/40 border border-sky-500/30 rounded-lg text-xs font-mono text-sky-300 flex items-center space-x-2">
-                  <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-                  <span>{uploadStatus}</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('rubric')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                    activeTab === 'rubric'
+                      ? 'bg-[#2563EB] text-white shadow-md'
+                      : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]/60'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <FileCode size={15} />
+                    <span>Rubric Builder</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('queue')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                    activeTab === 'queue'
+                      ? 'bg-[#2563EB] text-white shadow-md'
+                      : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]/60'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <Layers size={15} />
+                    <span>Booklet Intake & Queue</span>
+                  </div>
+                  {pendingReviewBookletsCount > 0 && (
+                    <span className="w-4 h-4 rounded-full bg-amber-500/20 text-amber-300 text-[10px] flex items-center justify-center font-mono">
+                      {pendingReviewBookletsCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('workbench')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                    activeTab === 'workbench'
+                      ? 'bg-[#2563EB] text-white shadow-md'
+                      : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]/60'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <FileEdit size={15} />
+                    <span>Evaluation Workbench</span>
+                  </div>
+                </button>
+
+                <div className="pt-3 px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+                  Feedback & Attainment
                 </div>
-              )}
-            </div>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('inbox')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                    activeTab === 'inbox'
+                      ? 'bg-[#2563EB] text-white shadow-md'
+                      : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]/60'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <Inbox size={15} />
+                    <span>Teacher Inbox</span>
+                  </div>
+                  {openInquiriesCount > 0 && (
+                    <span className="w-4 h-4 rounded-full bg-amber-500/20 text-amber-300 text-[10px] flex items-center justify-center font-mono">
+                      {openInquiriesCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('analytics')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                    activeTab === 'analytics'
+                      ? 'bg-[#2563EB] text-white shadow-md'
+                      : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]/60'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <BarChart3 size={15} />
+                    <span>NBA/NAAC Attainment</span>
+                  </div>
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+                  Student Perspectives
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('student_portal')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                    activeTab === 'student_portal'
+                      ? 'bg-[#2563EB] text-white shadow-md'
+                      : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]/60'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <GraduationCap size={15} />
+                    <span>Marksheet & Booklet</span>
+                  </div>
+                </button>
+              </>
+            )}
           </div>
-        )}
+
+          {/* Sidebar Footer info */}
+          <div className="p-3 border-t border-[#1E293B] text-[11px] font-mono text-[#64748B] space-y-1">
+            <div className="flex items-center justify-between text-white">
+              <span>Oceraa Core</span>
+              <span className="text-[#38BDF8]">v2.4-airgap</span>
+            </div>
+            <p className="text-[10px] text-[#475569]">Zero Data Egress Active</p>
+          </div>
+        </aside>
+
+        {/* Dynamic Viewport */}
+        <main className="flex-1 overflow-hidden relative">
+          {activeTab === 'courses' && <CourseManagement />}
+          {activeTab === 'rubric' && <RubricBuilder />}
+          {activeTab === 'queue' && <BookletQueue />}
+          {activeTab === 'workbench' && <WorkbenchWrapper />}
+          {activeTab === 'inbox' && <TeacherInboxWrapper />}
+          {activeTab === 'analytics' && <NbaAnalyticsView />}
+          {activeTab === 'student_portal' && <StudentPortalView />}
+        </main>
+      </div>
+
+      {/* Floating Global Toasts */}
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col space-y-2 pointer-events-none">
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className={`pointer-events-auto flex items-center justify-between space-x-3 px-4 py-2.5 rounded-lg shadow-2xl border text-xs font-sans transition-all animate-in slide-in-from-bottom duration-200 ${
+              toast.type === 'success'
+                ? 'bg-[#0F172A] border-emerald-500/40 text-emerald-300'
+                : toast.type === 'warning'
+                ? 'bg-[#0F172A] border-amber-500/40 text-amber-300'
+                : toast.type === 'error'
+                ? 'bg-[#0F172A] border-rose-500/40 text-rose-300'
+                : 'bg-[#0F172A] border-sky-500/40 text-[#38BDF8]'
+            }`}
+          >
+            <div className="flex items-center space-x-2">
+              {toast.type === 'success' && <CheckCircle2 size={15} className="text-emerald-400" />}
+              {toast.type === 'warning' && <AlertCircle size={15} className="text-amber-400" />}
+              {toast.type === 'error' && <AlertCircle size={15} className="text-rose-400" />}
+              {toast.type === 'info' && <Info size={15} className="text-[#38BDF8]" />}
+              <span className="font-medium text-white">{toast.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => removeToast(toast.id)}
+              className="text-[#64748B] hover:text-white ml-2"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ))}
       </div>
     </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <AppProvider>
+      <MainShell />
+    </AppProvider>
   );
 };

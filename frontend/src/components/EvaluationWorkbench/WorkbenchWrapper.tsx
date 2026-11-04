@@ -1,0 +1,137 @@
+import React from 'react';
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  Clock,
+  GraduationCap,
+} from 'lucide-react';
+import { SplitScreenWorkbench } from './SplitScreenWorkbench';
+import { useApp } from '../../context/AppContext';
+
+export const WorkbenchWrapper: React.FC = () => {
+  const {
+    booklets,
+    activeBookletId,
+    setActiveBookletId,
+    activeBooklet,
+    approveBookletInQueue,
+    overrideScoreInQueue,
+    setActiveTab,
+    addToast,
+    isLiveMode,
+  } = useApp();
+
+  const currentIndex = booklets.findIndex((b) => b.id === activeBookletId);
+  const totalBooklets = booklets.length;
+  const currentBooklet = activeBooklet || booklets[0];
+
+  const handlePrev = () => {
+    if (currentIndex > 0) {
+      const prevBooklet = booklets[currentIndex - 1];
+      setActiveBookletId(prevBooklet.id);
+      addToast('info', `Switched to ${prevBooklet.student_name} (${prevBooklet.roll_number})`);
+    }
+  };
+
+  const handleNext = () => {
+    if (currentIndex < totalBooklets - 1) {
+      const nextBooklet = booklets[currentIndex + 1];
+      setActiveBookletId(nextBooklet.id);
+      addToast('info', `Switched to ${nextBooklet.student_name} (${nextBooklet.roll_number})`);
+    }
+  };
+
+  const handleApprove = () => {
+    if (currentBooklet) {
+      approveBookletInQueue(currentBooklet.id);
+    }
+  };
+
+  const handleOverride = (questionId: string, score: number, criterionId?: string) => {
+    if (currentBooklet && criterionId) {
+      overrideScoreInQueue(currentBooklet.id, questionId, criterionId, score);
+    }
+  };
+
+  return (
+    <div className="flex flex-col w-full h-full bg-[#0B0F19] overflow-hidden">
+      {/* Workbench Global Navigation Header */}
+      <div className="h-12 bg-[#0F172A] border-b border-[#1E293B] px-4 flex items-center justify-between shrink-0 font-sans z-40">
+        {/* Left: Back button & Student info */}
+        <div className="flex items-center space-x-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('queue')}
+            className="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-[#0B0F19] hover:bg-[#1E293B] text-[#94A3B8] hover:text-white border border-[#1E293B] text-xs font-medium transition"
+          >
+            <ArrowLeft size={14} />
+            <span>Back to Queue</span>
+          </button>
+
+          <div className="h-4 w-px bg-[#1E293B]" />
+
+          <div className="flex items-center space-x-2 text-xs">
+            <GraduationCap size={16} className="text-[#38BDF8]" />
+            <span className="font-bold text-white font-mono">{currentBooklet?.roll_number}</span>
+            <span className="text-[#94A3B8]">({currentBooklet?.student_name})</span>
+          </div>
+
+          {currentBooklet?.status === 'APPROVED' ? (
+            <span className="flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <CheckCircle2 size={12} />
+              <span>Approved</span>
+            </span>
+          ) : (
+            <span className="flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/20">
+              <Clock size={12} />
+              <span>Provisional AI</span>
+            </span>
+          )}
+        </div>
+
+        {/* Center / Right: Booklet Stepper Controls */}
+        <div className="flex items-center space-x-3 text-xs font-mono">
+          <span className="text-[#64748B]">
+            Booklet <span className="text-white font-bold">{currentIndex + 1}</span> of{' '}
+            <span className="text-white font-bold">{totalBooklets}</span>
+          </span>
+
+          <div className="flex items-center space-x-1">
+            <button
+              type="button"
+              disabled={currentIndex <= 0}
+              onClick={handlePrev}
+              className="p-1.5 rounded bg-[#0B0F19] hover:bg-[#1E293B] disabled:opacity-30 text-[#94A3B8] hover:text-white border border-[#1E293B] transition"
+              title="Previous Student Booklet"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              type="button"
+              disabled={currentIndex >= totalBooklets - 1}
+              onClick={handleNext}
+              className="p-1.5 rounded bg-[#0B0F19] hover:bg-[#1E293B] disabled:opacity-30 text-[#94A3B8] hover:text-white border border-[#1E293B] transition"
+              title="Next Student Booklet"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Split Screen Workbench View */}
+      <div className="flex-1 overflow-hidden relative">
+        <SplitScreenWorkbench
+          key={currentBooklet?.id}
+          bookletId={isLiveMode ? currentBooklet?.id : undefined}
+          initialData={currentBooklet?.evaluation_data}
+          onApproveBooklet={handleApprove}
+          onOverrideMark={handleOverride}
+          onNavigateBooklet={(direction) => (direction === 'next' ? handleNext() : handlePrev())}
+        />
+      </div>
+    </div>
+  );
+};
