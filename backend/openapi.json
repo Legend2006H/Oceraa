@@ -1,0 +1,4677 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Oceraa Backend",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "summary": "Get Health",
+        "operationId": "get_health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Login",
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Read Current User",
+        "operationId": "read_current_user_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/teacher-only": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Teacher Only Route",
+        "operationId": "teacher_only_route_api_v1_auth_teacher_only_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Teacher Only Route Api V1 Auth Teacher Only Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/institutions/{institution_id}/data": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Tenant Isolated Route",
+        "operationId": "tenant_isolated_route_api_v1_auth_institutions__institution_id__data_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "institution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Institution Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Tenant Isolated Route Api V1 Auth Institutions  Institution Id  Data Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/student/request-otp": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Request Student Otp",
+        "operationId": "request_student_otp_api_v1_auth_student_request_otp_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentOTPRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentOTPRequestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/student/verify-otp": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Verify Student Otp",
+        "operationId": "verify_student_otp_api_v1_auth_student_verify_otp_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentOTPVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/student/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Read Current Student",
+        "operationId": "read_current_student_api_v1_auth_student_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/courses": {
+      "get": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "List Courses",
+        "operationId": "list_courses_api_v1_courses_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CourseRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Courses Api V1 Courses Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Create Course",
+        "operationId": "create_course_api_v1_courses_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/courses/{id}": {
+      "get": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Get Course",
+        "operationId": "get_course_api_v1_courses__id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{id}/students/import-csv": {
+      "post": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Import Course Roster Csv",
+        "operationId": "import_course_roster_csv_api_v1_courses__id__students_import_csv_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_course_roster_csv_api_v1_courses__id__students_import_csv_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RosterImportResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{id}/sync-erp": {
+      "post": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Sync Course Erp",
+        "operationId": "sync_course_erp_api_v1_courses__id__sync_erp_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ERPSyncRequest"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ERPStudentPayload"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ERPSyncResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/assessments": {
+      "get": {
+        "tags": [
+          "courses"
+        ],
+        "summary": "Get Course Assessments",
+        "operationId": "get_course_assessments_api_v1_courses__course_id__assessments_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssessmentRead"
+                  },
+                  "title": "Response Get Course Assessments Api V1 Courses  Course Id  Assessments Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assessments": {
+      "post": {
+        "tags": [
+          "assessments"
+        ],
+        "summary": "Create Assessment",
+        "operationId": "create_assessment_api_v1_assessments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/assessments/{id}": {
+      "get": {
+        "tags": [
+          "assessments"
+        ],
+        "summary": "Get Assessment",
+        "operationId": "get_assessment_api_v1_assessments__id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assessments/{id}/upload-scans": {
+      "post": {
+        "tags": [
+          "assessments"
+        ],
+        "summary": "Upload Scans",
+        "operationId": "upload_scans_api_v1_assessments__id__upload_scans_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_scans_api_v1_assessments__id__upload_scans_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assessments/{id}/scans": {
+      "post": {
+        "tags": [
+          "assessments"
+        ],
+        "summary": "Upload Scans",
+        "operationId": "upload_scans_api_v1_assessments__id__scans_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_scans_api_v1_assessments__id__scans_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assessments/{id}/triage": {
+      "get": {
+        "tags": [
+          "assessments"
+        ],
+        "summary": "Get Assessment Triage",
+        "description": "Returns triage summary and booklet items for an assessment.\nEnforces multi-tenancy and RBAC (assigned instructor or institution admin).",
+        "operationId": "get_assessment_triage_api_v1_assessments__id__triage_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentTriageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assessments/{id}/finalize-batch": {
+      "post": {
+        "tags": [
+          "assessments"
+        ],
+        "summary": "Finalize Batch",
+        "description": "Finalize an assessment batch:\n- Validate multi-tenancy and RBAC (assigned instructor or institution admin).\n- Validate assessment is in GRADING status.\n- Validate assessment has at least one question and at least one booklet.\n- Deterministic guard: ensure all booklets have triage_status == EVALUATED,\n  approved marks for every question, and no unresolved diagram / manual review flags.\n- Atomically transition assessment status to REVIEW_READY.",
+        "operationId": "finalize_batch_api_v1_assessments__id__finalize_batch_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentBatchFinalizeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assessments/{id}/export-nba": {
+      "get": {
+        "tags": [
+          "assessments"
+        ],
+        "summary": "Export NBA / NAAC Course Outcome attainment spreadsheet",
+        "description": "Export NBA/NAAC Course Outcome (CO) attainment matrix as a formatted Excel spreadsheet.\nStrictly restricted to assigned course instructor and institution admin.",
+        "operationId": "export_nba_api_v1_assessments__id__export_nba_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assessments/{id}/send-reports": {
+      "post": {
+        "tags": [
+          "assessments"
+        ],
+        "summary": "Asynchronously dispatch student scorecard PDF reports via email",
+        "description": "Asynchronously generate and deliver student scorecard summary PDFs via PyMuPDF:\n- Restrict report dispatch strictly to assigned course instructors and institution admins.\n- Enforce institutional multi-tenant scoping.\n- Validate assessment status: must be REVIEW_READY or PUBLISHED.\n- Automatically transition REVIEW_READY assessments to PUBLISHED and record published_at timestamp.\n- Validate assessment has questions and booklets.\n- Deliver reports asynchronously via FastAPI BackgroundTasks with tracking in job_tracker.",
+        "operationId": "send_reports_api_v1_assessments__id__send_reports_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentReportDeliveryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assessments/{id}/analytics": {
+      "get": {
+        "tags": [
+          "assessments"
+        ],
+        "summary": "Get cohort difficulty and misconception analytics for an assessment",
+        "description": "Cohort performance analytics, question facility difficulty indices, deduction rates,\nand clustered misconception themes. Strictly restricted to assigned course instructor\nand institution admin, scrubbed of all student PII.",
+        "operationId": "get_assessment_analytics_api_v1_assessments__id__analytics_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentAnalyticsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}/stream": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Stream Job Progress",
+        "description": "Streams Server-Sent Events (SSE) for job progress, emitting:\n  - event: progress\n  - event: complete\n  - event: error\nGracefully terminates when the terminal event has occurred.",
+        "operationId": "stream_job_progress_api_v1_jobs__job_id__stream_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/booklets/{id}/realign": {
+      "patch": {
+        "tags": [
+          "booklets"
+        ],
+        "summary": "Realign Booklet",
+        "description": "Realigns a flagged or misaligned booklet by assigning a valid enrolled student,\nupdating roll number, and transitioning triage_status to READY.",
+        "operationId": "realign_booklet_api_v1_booklets__id__realign_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookletRealignRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookletRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/booklets/{id}/evaluation": {
+      "get": {
+        "tags": [
+          "booklets"
+        ],
+        "summary": "Get Booklet Evaluation",
+        "description": "Returns full evaluation details for a booklet:\n- Booklet metadata with short-lived (15-min / 900s) presigned S3 URL.\n- Assessment metadata.\n- Questions with rubric criteria.\n- Extracted segments with AI provisional judgments and bounding boxes.\nEnforces institutional tenant isolation and RBAC.",
+        "operationId": "get_booklet_evaluation_api_v1_booklets__id__evaluation_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookletEvaluationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/booklets/{id}/marks": {
+      "post": {
+        "tags": [
+          "booklets"
+        ],
+        "summary": "Override Booklet Mark",
+        "description": "Overrides or sets the score for a specific question on a booklet:\n- Recalculates score deterministically.\n- Creates or updates approved_marks entry.\n- Strictly appends an immutable revision audit log row in mark_revision_audits.\n- Enforces course instructor / admin RBAC and institutional multi-tenancy.",
+        "operationId": "override_booklet_mark_api_v1_booklets__id__marks_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkOverrideRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovedMarkRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/booklets/{id}/approve": {
+      "post": {
+        "tags": [
+          "booklets"
+        ],
+        "summary": "Approve Booklet",
+        "description": "Approves all questions in a booklet (e.g. single-key Spacebar confirmation):\n- Converts all provisional scores to approved marks where not yet overridden.\n- Emits immutable revision audit records.\n- If required review / unassigned diagram remains unresolved and force=False, prompts teacher before sign-off.\n- Enforces course instructor / admin RBAC and institutional multi-tenancy.",
+        "operationId": "approve_booklet_api_v1_booklets__id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/BookletApprovalRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Approval In"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovedMarkRead"
+                  },
+                  "title": "Response Approve Booklet Api V1 Booklets  Id  Approve Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/booklets/{id}/audits": {
+      "get": {
+        "tags": [
+          "booklets"
+        ],
+        "summary": "Get Booklet Audits",
+        "description": "Returns full append-only audit history of mark revisions for a booklet.\nEnforces course instructor / admin RBAC and institutional multi-tenancy.",
+        "operationId": "get_booklet_audits_api_v1_booklets__id__audits_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MarkRevisionAuditRead"
+                  },
+                  "title": "Response Get Booklet Audits Api V1 Booklets  Id  Audits Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/assessments/{assessment_id}/marksheet": {
+      "get": {
+        "tags": [
+          "student"
+        ],
+        "summary": "Get Student Assessment Marksheet",
+        "description": "Returns the student's evaluated marksheet for a given assessment:\n- Enforces scoped student JWT authorization.\n- Strictly restricts results to current student's enrolled booklet.\n- Emits short-lived (15-min) presigned PDF URL.\n- Completely scrubs provisional AI tags, confidence metrics, and suggestions.",
+        "operationId": "get_student_assessment_marksheet_api_v1_student_assessments__assessment_id__marksheet_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assessment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Assessment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentMarksheetResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/booklets/{booklet_id}/marksheet": {
+      "get": {
+        "tags": [
+          "student"
+        ],
+        "summary": "Get Student Booklet Marksheet",
+        "description": "Returns marksheet by booklet ID with strict peer data isolation:\n- Verifies booklet belongs exclusively to current student.\n- If another student's booklet is requested, returns HTTP 403 Forbidden.\n- Completely scrubs provisional AI tags and exposes short-lived pre-signed PDF URL.",
+        "operationId": "get_student_booklet_marksheet_api_v1_student_booklets__booklet_id__marksheet_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "booklet_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Booklet Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentMarksheetResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/inquiries": {
+      "get": {
+        "tags": [
+          "inquiries"
+        ],
+        "summary": "List Student Inquiries",
+        "description": "Lists all clarification inquiries submitted by the current student.",
+        "operationId": "list_student_inquiries_api_v1_student_inquiries_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InquiryRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Student Inquiries Api V1 Student Inquiries Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "inquiries"
+        ],
+        "summary": "Submit Student Inquiry",
+        "description": "Submits a clarification inquiry for an approved question mark:\n- Strictly bounded to enrolled student and their own mark.\n- Strictly bounded to 5 calendar days post-publication.\n- Anti-spam guard: at most 2 question inquiries per student per assessment.\n- One inquiry per question mark.",
+        "operationId": "submit_student_inquiry_api_v1_student_inquiries_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InquiryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InquiryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/assessments/{assessment_id}/inquiries": {
+      "get": {
+        "tags": [
+          "inquiries"
+        ],
+        "summary": "Get Assessment Inquiries",
+        "description": "Fetches clarification inquiries for a given assessment (Teacher Inbox T-8):\n- Validates tenant boundary and teacher assignment/admin authorization.\n- Optionally filters by inquiry status (OPEN, RESOLVED, DISMISSED).",
+        "operationId": "get_assessment_inquiries_api_v1_assessments__assessment_id__inquiries_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assessment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Assessment Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InquiryRead"
+                  },
+                  "title": "Response Get Assessment Inquiries Api V1 Assessments  Assessment Id  Inquiries Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assessments/{assessment_id}/inquiries/{inquiry_id}/accept": {
+      "post": {
+        "tags": [
+          "inquiries"
+        ],
+        "summary": "Accept Inquiry",
+        "description": "Accepts student inquiry and updates mark:\n- Validates tenant boundary and permissions.\n- Clamps new_score between 0 and Question.max_marks.\n- Appends immutable MarkRevisionAudit record.\n- Updates ApprovedMark.final_score.\n- Transitions inquiry status to RESOLVED with teacher explanation note.",
+        "operationId": "accept_inquiry_api_v1_assessments__assessment_id__inquiries__inquiry_id__accept_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assessment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Assessment Id"
+            }
+          },
+          {
+            "name": "inquiry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Inquiry Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InquiryAcceptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InquiryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assessments/{assessment_id}/inquiries/{inquiry_id}/dismiss": {
+      "post": {
+        "tags": [
+          "inquiries"
+        ],
+        "summary": "Dismiss Inquiry",
+        "description": "Dismisses student inquiry with required explanation note:\n- Leaves ApprovedMark.final_score unchanged.\n- Transitions inquiry status to DISMISSED with explanation.",
+        "operationId": "dismiss_inquiry_api_v1_assessments__assessment_id__inquiries__inquiry_id__dismiss_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assessment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Assessment Id"
+            }
+          },
+          {
+            "name": "inquiry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Inquiry Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InquiryDismissRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InquiryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/intake/mobile-scan": {
+      "post": {
+        "tags": [
+          "intake"
+        ],
+        "summary": "Mobile Scan",
+        "description": "Mobile Camera Scanning intake endpoint.\nAccepts multi-page images, performs perspective rectification and deskewing,\nassembles pages into an encrypted S3 PDF booklet, matches course enrollment,\nand creates a Booklet record.",
+        "operationId": "mobile_scan_api_v1_intake_mobile_scan_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_mobile_scan_api_v1_intake_mobile_scan_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileScanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/": {
+      "get": {
+        "summary": "Root",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApprovedMarkRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "booklet_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Booklet Id"
+          },
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "evaluator_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Evaluator Id"
+          },
+          "final_score": {
+            "type": "string",
+            "title": "Final Score"
+          },
+          "teacher_feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Feedback"
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Approved At"
+          },
+          "evaluator_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluator Name"
+          },
+          "revision_audits": {
+            "items": {
+              "$ref": "#/components/schemas/MarkRevisionAuditRead"
+            },
+            "type": "array",
+            "title": "Revision Audits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "booklet_id",
+          "question_id",
+          "evaluator_id",
+          "final_score",
+          "approved_at"
+        ],
+        "title": "ApprovedMarkRead"
+      },
+      "AssessmentAnalyticsResponse": {
+        "properties": {
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id"
+          },
+          "assessment_title": {
+            "type": "string",
+            "title": "Assessment Title"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "course_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Code"
+          },
+          "total_marks": {
+            "type": "number",
+            "title": "Total Marks"
+          },
+          "total_students_evaluated": {
+            "type": "integer",
+            "title": "Total Students Evaluated"
+          },
+          "average_score": {
+            "type": "number",
+            "title": "Average Score"
+          },
+          "difficulty_category": {
+            "$ref": "#/components/schemas/DifficultyCategory"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionAnalyticsRead"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "cohort_alerts": {
+            "items": {
+              "$ref": "#/components/schemas/CohortAlertRead"
+            },
+            "type": "array",
+            "title": "Cohort Alerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assessment_id",
+          "assessment_title",
+          "total_marks",
+          "total_students_evaluated",
+          "average_score",
+          "difficulty_category"
+        ],
+        "title": "AssessmentAnalyticsResponse"
+      },
+      "AssessmentBatchFinalizeResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "teacher_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Teacher Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "total_marks": {
+            "type": "string",
+            "title": "Total Marks"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssessmentStatus"
+          },
+          "total_booklets": {
+            "type": "integer",
+            "title": "Total Booklets"
+          },
+          "finalized_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Finalized At"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "assessment_id",
+          "course_id",
+          "teacher_id",
+          "title",
+          "total_marks",
+          "status",
+          "total_booklets",
+          "finalized_at",
+          "message"
+        ],
+        "title": "AssessmentBatchFinalizeResponse"
+      },
+      "AssessmentCreate": {
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "total_marks": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 999.99,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Total Marks"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionCreate"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_id",
+          "title",
+          "total_marks"
+        ],
+        "title": "AssessmentCreate"
+      },
+      "AssessmentRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "teacher_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Teacher Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "total_marks": {
+            "type": "string",
+            "title": "Total Marks"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssessmentStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionRead"
+            },
+            "type": "array",
+            "title": "Questions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "teacher_id",
+          "title",
+          "total_marks",
+          "status",
+          "created_at"
+        ],
+        "title": "AssessmentRead"
+      },
+      "AssessmentReportDeliveryResponse": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id"
+          },
+          "total_recipients": {
+            "type": "integer",
+            "title": "Total Recipients"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "status",
+          "assessment_id",
+          "total_recipients",
+          "message"
+        ],
+        "title": "AssessmentReportDeliveryResponse"
+      },
+      "AssessmentStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "INGESTING",
+          "GRADING",
+          "REVIEW_READY",
+          "PUBLISHED"
+        ],
+        "title": "AssessmentStatus"
+      },
+      "AssessmentSummaryRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "total_marks": {
+            "type": "string",
+            "title": "Total Marks"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "title",
+          "total_marks",
+          "status"
+        ],
+        "title": "AssessmentSummaryRead"
+      },
+      "AssessmentTriageResponse": {
+        "properties": {
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id"
+          },
+          "total_booklets": {
+            "type": "integer",
+            "title": "Total Booklets"
+          },
+          "flagged_count": {
+            "type": "integer",
+            "title": "Flagged Count"
+          },
+          "ready_count": {
+            "type": "integer",
+            "title": "Ready Count"
+          },
+          "booklets": {
+            "items": {
+              "$ref": "#/components/schemas/BookletRead"
+            },
+            "type": "array",
+            "title": "Booklets"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BookletRead"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assessment_id",
+          "total_booklets",
+          "flagged_count",
+          "ready_count",
+          "booklets"
+        ],
+        "title": "AssessmentTriageResponse"
+      },
+      "BloomsLevel": {
+        "type": "string",
+        "enum": [
+          "L1",
+          "L2",
+          "L3",
+          "L4",
+          "L5",
+          "L6"
+        ],
+        "title": "BloomsLevel"
+      },
+      "Body_import_course_roster_csv_api_v1_courses__id__students_import_csv_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_course_roster_csv_api_v1_courses__id__students_import_csv_post"
+      },
+      "Body_mobile_scan_api_v1_intake_mobile_scan_post": {
+        "properties": {
+          "assessment_id": {
+            "type": "string",
+            "title": "Assessment Id"
+          },
+          "student_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Id"
+          },
+          "roll_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roll Number"
+          },
+          "corners": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corners"
+          },
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files",
+            "default": []
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assessment_id"
+        ],
+        "title": "Body_mobile_scan_api_v1_intake_mobile_scan_post"
+      },
+      "Body_upload_scans_api_v1_assessments__id__scans_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_scans_api_v1_assessments__id__scans_post"
+      },
+      "Body_upload_scans_api_v1_assessments__id__upload_scans_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_scans_api_v1_assessments__id__upload_scans_post"
+      },
+      "BookletApprovalRequest": {
+        "properties": {
+          "change_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Reason",
+            "default": "Single-key teacher booklet confirmation"
+          },
+          "force": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Force",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "BookletApprovalRequest"
+      },
+      "BookletDetailRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id"
+          },
+          "student_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Id"
+          },
+          "roll_number_detected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roll Number Detected"
+          },
+          "original_pdf_s3_key": {
+            "type": "string",
+            "title": "Original Pdf S3 Key"
+          },
+          "presigned_pdf_url": {
+            "type": "string",
+            "title": "Presigned Pdf Url"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "triage_status": {
+            "type": "string",
+            "title": "Triage Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "student_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "assessment_id",
+          "original_pdf_s3_key",
+          "presigned_pdf_url",
+          "page_count",
+          "triage_status",
+          "created_at"
+        ],
+        "title": "BookletDetailRead"
+      },
+      "BookletEvaluationResponse": {
+        "properties": {
+          "booklet": {
+            "$ref": "#/components/schemas/BookletDetailRead"
+          },
+          "assessment": {
+            "$ref": "#/components/schemas/AssessmentSummaryRead"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionRead"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/ExtractedSegmentRead"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "approved_marks": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovedMarkRead"
+            },
+            "type": "array",
+            "title": "Approved Marks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "booklet",
+          "assessment"
+        ],
+        "title": "BookletEvaluationResponse"
+      },
+      "BookletRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id"
+          },
+          "student_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Id"
+          },
+          "roll_number_detected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roll Number Detected"
+          },
+          "original_pdf_s3_key": {
+            "type": "string",
+            "title": "Original Pdf S3 Key"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "triage_status": {
+            "type": "string",
+            "title": "Triage Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "student_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "assessment_id",
+          "original_pdf_s3_key",
+          "page_count",
+          "triage_status",
+          "created_at"
+        ],
+        "title": "BookletRead"
+      },
+      "BookletRealignRequest": {
+        "properties": {
+          "student_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "student_id"
+        ],
+        "title": "BookletRealignRequest"
+      },
+      "CohortAlertRead": {
+        "properties": {
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "default": "WARNING"
+          },
+          "question_number": {
+            "type": "integer",
+            "title": "Question Number"
+          },
+          "criterion_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Description"
+          },
+          "cohort_percentage": {
+            "type": "number",
+            "title": "Cohort Percentage"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_number",
+          "cohort_percentage",
+          "message"
+        ],
+        "title": "CohortAlertRead"
+      },
+      "CourseCreate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "instructor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructor Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "CourseCreate"
+      },
+      "CourseOutcomeTag": {
+        "type": "string",
+        "enum": [
+          "CO1",
+          "CO2",
+          "CO3",
+          "CO4",
+          "CO5",
+          "CO6"
+        ],
+        "title": "CourseOutcomeTag"
+      },
+      "CourseRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "instructor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Instructor Id"
+          },
+          "institution_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Institution Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "instructor_id",
+          "institution_id",
+          "created_at"
+        ],
+        "title": "CourseRead"
+      },
+      "DeductionThemeRead": {
+        "properties": {
+          "criterion_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Id"
+          },
+          "criterion_description": {
+            "type": "string",
+            "title": "Criterion Description"
+          },
+          "affected_student_count": {
+            "type": "integer",
+            "title": "Affected Student Count"
+          },
+          "cohort_percentage": {
+            "type": "number",
+            "title": "Cohort Percentage"
+          },
+          "average_mark_loss": {
+            "type": "number",
+            "title": "Average Mark Loss"
+          },
+          "sanitized_reason_summary": {
+            "type": "string",
+            "title": "Sanitized Reason Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "criterion_description",
+          "affected_student_count",
+          "cohort_percentage",
+          "average_mark_loss",
+          "sanitized_reason_summary"
+        ],
+        "title": "DeductionThemeRead"
+      },
+      "DifficultyCategory": {
+        "type": "string",
+        "enum": [
+          "EASY",
+          "MEDIUM",
+          "HARD",
+          "NOT_EVALUATED"
+        ],
+        "title": "DifficultyCategory"
+      },
+      "ERPStudentPayload": {
+        "properties": {
+          "roll_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roll Number"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "registration_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration No"
+          },
+          "student_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Name"
+          },
+          "email_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Id"
+          },
+          "prn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prn"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "usn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usn"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "ERPStudentPayload"
+      },
+      "ERPSyncRequest": {
+        "properties": {
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider",
+            "default": "generic"
+          },
+          "source_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Type"
+          },
+          "students": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ERPStudentPayload"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Students"
+          },
+          "csv_data": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv Data"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "ERPSyncRequest"
+      },
+      "ERPSyncResult": {
+        "properties": {
+          "synced_count": {
+            "type": "integer",
+            "title": "Synced Count"
+          },
+          "enrolled_count": {
+            "type": "integer",
+            "title": "Enrolled Count"
+          },
+          "updated_count": {
+            "type": "integer",
+            "title": "Updated Count"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "success"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RosterRowError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "synced_count",
+          "enrolled_count",
+          "updated_count"
+        ],
+        "title": "ERPSyncResult"
+      },
+      "ExtractedSegmentRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "booklet_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Booklet Id"
+          },
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "page_number": {
+            "type": "integer",
+            "title": "Page Number"
+          },
+          "bounding_box": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bounding Box"
+          },
+          "extracted_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted Text"
+          },
+          "diagram_detected": {
+            "type": "boolean",
+            "title": "Diagram Detected",
+            "default": false
+          },
+          "ocr_confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocr Confidence"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "provisional_judgments": {
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalJudgmentRead"
+            },
+            "type": "array",
+            "title": "Provisional Judgments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "booklet_id",
+          "question_id",
+          "page_number",
+          "created_at"
+        ],
+        "title": "ExtractedSegmentRead",
+        "description": "Read schema for persisted student answer extracted segment."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "database": {
+            "type": "string",
+            "title": "Database"
+          },
+          "storage": {
+            "type": "string",
+            "title": "Storage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database",
+          "storage"
+        ],
+        "title": "HealthResponse"
+      },
+      "InquiryAcceptRequest": {
+        "properties": {
+          "new_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "New Score"
+          },
+          "teacher_response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Response"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new_score"
+        ],
+        "title": "InquiryAcceptRequest"
+      },
+      "InquiryCreate": {
+        "properties": {
+          "approved_mark_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Approved Mark Id"
+          },
+          "student_note": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Student Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approved_mark_id",
+          "student_note"
+        ],
+        "title": "InquiryCreate"
+      },
+      "InquiryDismissRequest": {
+        "properties": {
+          "teacher_response": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Teacher Response"
+          }
+        },
+        "type": "object",
+        "required": [
+          "teacher_response"
+        ],
+        "title": "InquiryDismissRequest"
+      },
+      "InquiryRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "approved_mark_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Approved Mark Id"
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student Id"
+          },
+          "student_note": {
+            "type": "string",
+            "title": "Student Note"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "teacher_response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Response"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "student_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Name"
+          },
+          "student_roll_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Roll Number"
+          },
+          "student_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Email"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "question_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Number"
+          },
+          "max_marks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Marks"
+          },
+          "current_score": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Score"
+          },
+          "teacher_feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Feedback"
+          },
+          "assessment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Id"
+          },
+          "assessment_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "approved_mark_id",
+          "student_id",
+          "student_note",
+          "status",
+          "created_at"
+        ],
+        "title": "InquiryRead"
+      },
+      "LoginRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          },
+          "institution_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution Id"
+          },
+          "institution_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest"
+      },
+      "MarkOverrideRequest": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "final_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Score"
+          },
+          "criterion_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Id"
+          },
+          "change_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Reason",
+            "default": "Manual teacher override"
+          },
+          "teacher_feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Feedback"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id"
+        ],
+        "title": "MarkOverrideRequest"
+      },
+      "MarkRevisionAuditRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "approved_mark_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Approved Mark Id"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "modifier_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Modifier Id"
+          },
+          "previous_score": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Score"
+          },
+          "new_score": {
+            "type": "string",
+            "title": "New Score"
+          },
+          "change_reason": {
+            "type": "string",
+            "title": "Change Reason"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "modifier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modifier Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "approved_mark_id",
+          "modifier_id",
+          "new_score",
+          "change_reason",
+          "timestamp"
+        ],
+        "title": "MarkRevisionAuditRead"
+      },
+      "MobileScanResponse": {
+        "properties": {
+          "booklet_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Booklet Id"
+          },
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "s3_key": {
+            "type": "string",
+            "title": "S3 Key"
+          },
+          "triage_status": {
+            "type": "string",
+            "title": "Triage Status"
+          },
+          "student_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Id"
+          },
+          "roll_number_detected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roll Number Detected"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "COMPLETED"
+          }
+        },
+        "type": "object",
+        "required": [
+          "booklet_id",
+          "assessment_id",
+          "page_count",
+          "s3_key",
+          "triage_status"
+        ],
+        "title": "MobileScanResponse"
+      },
+      "ProvisionalJudgmentRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "segment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Segment Id"
+          },
+          "criterion_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Criterion Id"
+          },
+          "suggested_marks": {
+            "type": "string",
+            "title": "Suggested Marks"
+          },
+          "confidence_score": {
+            "type": "string",
+            "title": "Confidence Score"
+          },
+          "evidence_text": {
+            "type": "string",
+            "title": "Evidence Text"
+          },
+          "reasoning": {
+            "type": "string",
+            "title": "Reasoning"
+          },
+          "requires_manual_review": {
+            "type": "boolean",
+            "title": "Requires Manual Review"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "awarded_marks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Awarded Marks"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "evidence_quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "segment_id",
+          "criterion_id",
+          "suggested_marks",
+          "confidence_score",
+          "evidence_text",
+          "reasoning",
+          "requires_manual_review",
+          "created_at"
+        ],
+        "title": "ProvisionalJudgmentRead",
+        "description": "Read schema for internal AI provisional judgment."
+      },
+      "QuestionAnalyticsRead": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "question_number": {
+            "type": "integer",
+            "title": "Question Number"
+          },
+          "max_marks": {
+            "type": "number",
+            "title": "Max Marks"
+          },
+          "co_tag": {
+            "type": "string",
+            "title": "Co Tag"
+          },
+          "blooms_level": {
+            "type": "string",
+            "title": "Blooms Level"
+          },
+          "average_score": {
+            "type": "number",
+            "title": "Average Score"
+          },
+          "difficulty_index": {
+            "type": "number",
+            "title": "Difficulty Index"
+          },
+          "difficulty_category": {
+            "$ref": "#/components/schemas/DifficultyCategory"
+          },
+          "deduction_rate": {
+            "type": "number",
+            "title": "Deduction Rate"
+          },
+          "deduction_themes": {
+            "items": {
+              "$ref": "#/components/schemas/DeductionThemeRead"
+            },
+            "type": "array",
+            "title": "Deduction Themes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "question_number",
+          "max_marks",
+          "co_tag",
+          "blooms_level",
+          "average_score",
+          "difficulty_index",
+          "difficulty_category",
+          "deduction_rate"
+        ],
+        "title": "QuestionAnalyticsRead"
+      },
+      "QuestionCreate": {
+        "properties": {
+          "question_number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Question Number"
+          },
+          "max_marks": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 999.99,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Max Marks"
+          },
+          "co_tag": {
+            "$ref": "#/components/schemas/CourseOutcomeTag"
+          },
+          "blooms_level": {
+            "$ref": "#/components/schemas/BloomsLevel"
+          },
+          "text_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Prompt"
+          },
+          "rubric_criteria": {
+            "items": {
+              "$ref": "#/components/schemas/RubricCriteriaCreate"
+            },
+            "type": "array",
+            "title": "Rubric Criteria"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_number",
+          "max_marks",
+          "co_tag",
+          "blooms_level"
+        ],
+        "title": "QuestionCreate"
+      },
+      "QuestionRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id"
+          },
+          "question_number": {
+            "type": "integer",
+            "title": "Question Number"
+          },
+          "max_marks": {
+            "type": "string",
+            "title": "Max Marks"
+          },
+          "co_tag": {
+            "$ref": "#/components/schemas/CourseOutcomeTag"
+          },
+          "blooms_level": {
+            "$ref": "#/components/schemas/BloomsLevel"
+          },
+          "text_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Prompt"
+          },
+          "rubric_criteria": {
+            "items": {
+              "$ref": "#/components/schemas/RubricCriteriaRead"
+            },
+            "type": "array",
+            "title": "Rubric Criteria",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "assessment_id",
+          "question_number",
+          "max_marks",
+          "co_tag",
+          "blooms_level"
+        ],
+        "title": "QuestionRead"
+      },
+      "RosterImportResult": {
+        "properties": {
+          "imported_count": {
+            "type": "integer",
+            "title": "Imported Count"
+          },
+          "enrolled_count": {
+            "type": "integer",
+            "title": "Enrolled Count"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "success"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RosterRowError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "imported_count",
+          "enrolled_count"
+        ],
+        "title": "RosterImportResult"
+      },
+      "RosterRowError": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": ""
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row"
+        ],
+        "title": "RosterRowError"
+      },
+      "RubricCriteriaCreate": {
+        "properties": {
+          "criterion_order": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Criterion Order"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Description"
+          },
+          "marks": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 999.99,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Marks"
+          },
+          "accepted_alternatives": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Alternatives"
+          }
+        },
+        "type": "object",
+        "required": [
+          "criterion_order",
+          "description",
+          "marks"
+        ],
+        "title": "RubricCriteriaCreate"
+      },
+      "RubricCriteriaRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "criterion_order": {
+            "type": "integer",
+            "title": "Criterion Order"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "marks": {
+            "type": "string",
+            "title": "Marks"
+          },
+          "accepted_alternatives": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Alternatives"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question_id",
+          "criterion_order",
+          "description",
+          "marks"
+        ],
+        "title": "RubricCriteriaRead"
+      },
+      "ScanUploadResponse": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "ACCEPTED"
+          },
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id"
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages"
+          },
+          "s3_key": {
+            "type": "string",
+            "title": "S3 Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "assessment_id",
+          "total_pages",
+          "s3_key"
+        ],
+        "title": "ScanUploadResponse"
+      },
+      "StudentApprovedMarkRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "booklet_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Booklet Id"
+          },
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "final_score": {
+            "type": "string",
+            "title": "Final Score"
+          },
+          "teacher_feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Feedback"
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Approved At"
+          },
+          "evaluator_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluator Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "booklet_id",
+          "question_id",
+          "final_score",
+          "approved_at"
+        ],
+        "title": "StudentApprovedMarkRead"
+      },
+      "StudentAssessmentSummaryRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "total_marks": {
+            "type": "string",
+            "title": "Total Marks"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "total_obtained_marks": {
+            "type": "string",
+            "title": "Total Obtained Marks"
+          },
+          "percentage": {
+            "type": "string",
+            "title": "Percentage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "title",
+          "total_marks",
+          "status",
+          "total_obtained_marks",
+          "percentage"
+        ],
+        "title": "StudentAssessmentSummaryRead"
+      },
+      "StudentBookletDetailRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "presigned_pdf_url": {
+            "type": "string",
+            "title": "Presigned Pdf Url"
+          },
+          "triage_status": {
+            "type": "string",
+            "title": "Triage Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "assessment_id",
+          "page_count",
+          "presigned_pdf_url",
+          "triage_status",
+          "created_at"
+        ],
+        "title": "StudentBookletDetailRead"
+      },
+      "StudentInfoRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "roll_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roll Number"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "email"
+        ],
+        "title": "StudentInfoRead"
+      },
+      "StudentInquirySummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "student_note": {
+            "type": "string",
+            "title": "Student Note"
+          },
+          "teacher_response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Response"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "student_note",
+          "created_at"
+        ],
+        "title": "StudentInquirySummary"
+      },
+      "StudentMarksheetResponse": {
+        "properties": {
+          "booklet": {
+            "$ref": "#/components/schemas/StudentBookletDetailRead"
+          },
+          "assessment": {
+            "$ref": "#/components/schemas/StudentAssessmentSummaryRead"
+          },
+          "student": {
+            "$ref": "#/components/schemas/StudentInfoRead"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/StudentQuestionMark"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "booklet",
+          "assessment",
+          "student"
+        ],
+        "title": "StudentMarksheetResponse"
+      },
+      "StudentOTPRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "StudentOTPRequest"
+      },
+      "StudentOTPRequestResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "OTP sent successfully to registered email"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "StudentOTPRequestResponse"
+      },
+      "StudentOTPVerifyRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "otp_code": {
+            "type": "string",
+            "title": "Otp Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "otp_code"
+        ],
+        "title": "StudentOTPVerifyRequest"
+      },
+      "StudentQuestionMark": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "question_number": {
+            "type": "integer",
+            "title": "Question Number"
+          },
+          "max_marks": {
+            "type": "string",
+            "title": "Max Marks"
+          },
+          "co_tag": {
+            "type": "string",
+            "title": "Co Tag"
+          },
+          "blooms_level": {
+            "type": "string",
+            "title": "Blooms Level"
+          },
+          "text_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Prompt"
+          },
+          "approved_mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentApprovedMarkRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inquiry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentInquirySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "question_number",
+          "max_marks",
+          "co_tag",
+          "blooms_level"
+        ],
+        "title": "StudentQuestionMark"
+      },
+      "StudentTokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "default": "STUDENT"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope",
+            "default": "student:results:read"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "user"
+        ],
+        "title": "StudentTokenResponse"
+      },
+      "TokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "user"
+        ],
+        "title": "TokenResponse"
+      },
+      "UserRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "institution_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Institution Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "roll_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roll Number"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "institution_id",
+          "email",
+          "full_name",
+          "role",
+          "is_active",
+          "created_at"
+        ],
+        "title": "UserRead"
+      },
+      "UserRole": {
+        "type": "string",
+        "enum": [
+          "INSTITUTION_ADMIN",
+          "TEACHER",
+          "STUDENT"
+        ],
+        "title": "UserRole"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

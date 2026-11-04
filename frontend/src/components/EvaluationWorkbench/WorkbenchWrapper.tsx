@@ -6,9 +6,11 @@ import {
   CheckCircle2,
   Clock,
   GraduationCap,
+  UploadCloud,
 } from 'lucide-react';
 import { SplitScreenWorkbench } from './SplitScreenWorkbench';
 import { useApp } from '../../context/AppContext';
+import { BookletQueueItem, INITIAL_BOOKLETS } from '../../data/portalMockData';
 
 export const WorkbenchWrapper: React.FC = () => {
   const {
@@ -18,14 +20,16 @@ export const WorkbenchWrapper: React.FC = () => {
     activeBooklet,
     approveBookletInQueue,
     overrideScoreInQueue,
+    addBookletsToQueue,
     setActiveTab,
     addToast,
     isLiveMode,
+    authToken,
   } = useApp();
 
   const currentIndex = booklets.findIndex((b) => b.id === activeBookletId);
   const totalBooklets = booklets.length;
-  const currentBooklet = activeBooklet || booklets[0];
+  const currentBooklet = activeBooklet || booklets[0] || INITIAL_BOOKLETS[0];
 
   const handlePrev = () => {
     if (currentIndex > 0) {
@@ -53,6 +57,49 @@ export const WorkbenchWrapper: React.FC = () => {
     if (currentBooklet && criterionId) {
       overrideScoreInQueue(currentBooklet.id, questionId, criterionId, score);
     }
+  };
+
+  const handleDirectUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const blobUrl = URL.createObjectURL(file);
+    const isImage = file.type.startsWith('image/');
+
+    const newBookletId = `b-direct-${Date.now()}`;
+    const customStudentName = currentBooklet?.student_name || 'Uploaded Student';
+    const customRoll = currentBooklet?.roll_number || '21CS042';
+
+    const newBooklet: BookletQueueItem = {
+      id: newBookletId,
+      assessment_id: currentBooklet?.assessment_id || 'a1111111-1111-1111-1111-111111111111',
+      student_id: `s-${Date.now()}`,
+      roll_number: customRoll,
+      student_name: customStudentName,
+      page_count: 4,
+      scan_source: isImage ? 'MOBILE_SCAN' : 'BATCH_PDF',
+      ocr_confidence: 97.2,
+      status: 'READY_FOR_REVIEW',
+      total_score: 4.5,
+      max_score: currentBooklet?.max_score || 10.0,
+      flags: ['Clean'],
+      submitted_at: 'Just now',
+      evaluation_data: {
+        ...currentBooklet.evaluation_data,
+        booklet: {
+          ...currentBooklet.evaluation_data.booklet,
+          id: newBookletId,
+          presigned_pdf_url: blobUrl,
+          page_count: 4,
+          triage_status: 'READY',
+          ...(isImage ? { page_images: { 1: blobUrl } } : {}),
+        } as any,
+      },
+    };
+
+    addBookletsToQueue([newBooklet]);
+    setActiveBookletId(newBookletId);
+    addToast('success', `Loaded "${file.name}" into Evaluation Viewport.`);
   };
 
   return (
@@ -91,8 +138,22 @@ export const WorkbenchWrapper: React.FC = () => {
           )}
         </div>
 
-        {/* Center / Right: Booklet Stepper Controls */}
-        <div className="flex items-center space-x-3 text-xs font-mono">
+        {/* Center / Right: Upload Button & Booklet Stepper Controls */}
+        <div className="flex items-center space-x-4 text-xs font-mono">
+          {/* Quick upload answer sheet PDF right in workbench */}
+          <label className="flex items-center space-x-1.5 px-3 py-1 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-sans font-semibold cursor-pointer transition shadow-md">
+            <UploadCloud size={14} />
+            <span>Upload PDF Answer Sheet</span>
+            <input
+              type="file"
+              accept="application/pdf,image/*"
+              onChange={handleDirectUpload}
+              className="hidden"
+            />
+          </label>
+
+          <div className="h-4 w-px bg-[#1E293B]" />
+
           <span className="text-[#64748B]">
             Booklet <span className="text-white font-bold">{currentIndex + 1}</span> of{' '}
             <span className="text-white font-bold">{totalBooklets}</span>
@@ -127,6 +188,7 @@ export const WorkbenchWrapper: React.FC = () => {
           key={currentBooklet?.id}
           bookletId={isLiveMode ? currentBooklet?.id : undefined}
           initialData={currentBooklet?.evaluation_data}
+          authToken={authToken || undefined}
           onApproveBooklet={handleApprove}
           onOverrideMark={handleOverride}
           onNavigateBooklet={(direction) => (direction === 'next' ? handleNext() : handlePrev())}

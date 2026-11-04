@@ -9,14 +9,17 @@ from app.api.deps import get_current_student, get_db
 from app.core.storage import generate_presigned_url
 from app.models.assessment import Assessment, Question
 from app.models.booklet import Booklet, TriageStatus
+from app.models.course import Course
 from app.models.enrollment import Enrollment
 from app.models.evaluation import ApprovedMark, ReevaluationInquiry
 from app.models.user import User
 from app.schemas.inquiry import StudentInquirySummary
 from app.schemas.student_marksheet import (
     StudentApprovedMarkRead,
+    StudentAssessmentItemRead,
     StudentAssessmentSummaryRead,
     StudentBookletDetailRead,
+    StudentEnrolledCourseRead,
     StudentInfoRead,
     StudentMarksheetResponse,
     StudentQuestionMark,
@@ -302,3 +305,116 @@ def get_student_booklet_marksheet(
         student=current_student,
         db=db,
     )
+
+
+@router.get(
+    "/courses",
+    response_model=List[StudentEnrolledCourseRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_student_courses(
+    db: Session = Depends(get_db),
+    current_student: User = Depends(get_current_student),
+):
+    """
+    Returns all courses in which the authenticated student is currently enrolled.
+    """
+    enrollments = (
+        db.query(Enrollment)
+        .options(selectinload(Enrollment.course).selectinload(Course.instructor))
+        .filter(Enrollment.student_id == current_student.id)
+        .order_by(Enrollment.enrolled_at.desc())
+        .all()
+    )
+
+    items = []
+    for enr in enrollments:
+        if enr.course:
+            instructor_name = (
+                enr.course.instructor.full_name
+                if enr.course.instructor
+                else None
+            )
+            items.append(
+                StudentEnrolledCourseRead(
+                    id=enr.course.id,
+                    code=enr.course.code,
+                    name=enr.course.name,
+                    description=enr.course.description,
+                    instructor_name=instructor_name,
+                    enrolled_at=enr.enrolled_at,
+                )
+            )
+    return items
+
+
+@router.get(
+    "/assessments",
+    response_model=List[StudentAssessmentItemRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_student_assessments(
+    db: Session = Depends(get_db),
+    current_student: User = Depends(get_current_student),
+):
+    """
+    Returns all assessments across the student's enrolled courses, including
+    evaluation status and obtained scores when evaluated.
+    """
+    enrolled_courses = (
+        db.query(Enrollment.course_id)
+        .filter(Enrollment.student_id == current_student.id)
+        .all()
+    )
+    course_ids = [c[0] for c in enrolled_courses]
+    if not course_ids:
+        return []
+
+    assessments = (
+        db.query(Assessment)
+        .options(selectinload(Assessment.course))
+        .filter(Assessment.course_id.in_(course_ids))
+        .order_by(Assessment.created_at.desc())
+        .all()
+    )
+
+    items = []
+    for asmt in assessments:
+        booklet = (
+            db.query(Booklet)
+            .options(selectinload(Booklet.approved_marks))
+            .filter(
+                Booklet.assessment_id == asmt.id,
+                Booklet.student_id == current_student.id,
+            )
+            .first()
+        )
+
+        total_obtained = None
+        is_evaluated = False
+        booklet_id = None
+
+        if booklet:
+            booklet_id = booklet.id
+            if booklet.triage_status == TriageStatus.EVALUATED.value:
+                is_evaluated = True
+                obtained_sum = sum(
+                    Decimal(str(m.final_score)) for m in (booklet.approved_marks or [])
+                )
+                total_obtained = obtained_sum
+
+        items.append(
+            StudentAssessmentItemRead(
+                id=asmt.id,
+                course_id=asmt.course_id,
+                course_code=asmt.course.code if asmt.course else None,
+                title=asmt.title,
+                total_marks=Decimal(str(asmt.total_marks)),
+                status=asmt.status,
+                published_at=asmt.published_at,
+                booklet_id=booklet_id,
+                total_obtained_marks=total_obtained,
+                is_evaluated=is_evaluated,
+            )
+        )
+    return items

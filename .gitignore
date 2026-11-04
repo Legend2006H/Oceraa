@@ -32,6 +32,16 @@ desktop.ini
 *.swp
 *.swo
 
+*.db
+backend/*.db
+backend/data/storage/
+build/
+backend/build/
+dist/
+frontend/dist/
+node_modules/
+frontend/node_modules/
+
 .bmad-loop/runs/
 .bmad-loop/cache/
 .bmad-loop/policy.toml

@@ -33,6 +33,50 @@ from app.schemas.booklet import (
 router = APIRouter()
 
 
+@router.get("", response_model=List[BookletRead])
+@router.get("/", response_model=List[BookletRead], include_in_schema=False)
+def list_booklets(
+    assessment_id: Optional[uuid.UUID] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    """
+    List booklets, optionally filtered by assessment_id, respecting multi-tenant boundaries.
+    """
+    query = (
+        db.query(Booklet)
+        .join(Assessment, Booklet.assessment_id == Assessment.id)
+        .join(Course, Assessment.course_id == Course.id)
+        .options(
+            selectinload(Booklet.student),
+            selectinload(Booklet.assessment),
+        )
+        .filter(Course.institution_id == current_user.institution_id)
+    )
+    if assessment_id:
+        query = query.filter(Booklet.assessment_id == assessment_id)
+    
+    booklets = query.order_by(Booklet.created_at.asc()).all()
+    results = []
+    for b in booklets:
+        results.append(
+            BookletRead(
+                id=b.id,
+                assessment_id=b.assessment_id,
+                student_id=b.student_id,
+                roll_number_detected=b.roll_number_detected,
+                original_pdf_s3_key=b.original_pdf_s3_key,
+                page_count=b.page_count,
+                triage_status=b.triage_status,
+                created_at=b.created_at,
+                student_name=b.student.full_name if b.student else None,
+            )
+        )
+    return results
+
+
 @router.patch("/{id}/realign", response_model=BookletRead)
 def realign_booklet(
     id: uuid.UUID,

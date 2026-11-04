@@ -1,7 +1,30 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { ZoomIn, ZoomOut, RotateCcw, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
+import { ZoomIn, ZoomOut, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Loader2 } from 'lucide-react';
 import { BoundingBoxOverlay } from './BoundingBoxOverlay';
 import { HighlightTarget } from '../../types/evaluation';
+
+// Safe lazy loader for PDF.js to prevent Vite startup import crashes
+let cachedPdfJs: any = null;
+async function getPdfJs() {
+  if (cachedPdfJs) return cachedPdfJs;
+  try {
+    const pdfjsLib: any = await import('pdfjs-dist');
+    const pdfjs = pdfjsLib.default || pdfjsLib;
+    if (typeof window !== 'undefined' && pdfjs && pdfjs.GlobalWorkerOptions) {
+      try {
+        const workerMod: any = await import('pdfjs-dist/build/pdf.worker.min.js?url');
+        pdfjs.GlobalWorkerOptions.workerSrc = workerMod.default || workerMod;
+      } catch {
+        pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js`;
+      }
+    }
+    cachedPdfJs = pdfjs;
+    return pdfjs;
+  } catch (err) {
+    console.warn('PDF.js lazy load fallback:', err);
+    return null;
+  }
+}
 
 interface PdfViewportProps {
   pdfUrl?: string;
@@ -10,6 +33,8 @@ interface PdfViewportProps {
   onPageChange: (page: number) => void;
   activeHighlight?: HighlightTarget | null;
   pageImages?: Record<number, string>; // Optional scanned page image crops
+  studentName?: string;
+  rollNumber?: string;
 }
 
 export const PdfViewport: React.FC<PdfViewportProps> = ({
@@ -19,14 +44,183 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
   onPageChange,
   activeHighlight,
   pageImages = {},
+  studentName,
+  rollNumber,
 }) => {
   const [scale, setScale] = useState<number>(1.0);
   const [translate, setTranslate] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const viewportRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const safePageCount = Math.max(1, pageCount);
+  // PDF.js rendering state
+  const [pdfDoc, setPdfDoc] = useState<any>(null);
+  const [totalPages, setTotalPages] = useState<number>(pageCount);
+  const [pdfLoading, setPdfLoading] = useState<boolean>(false);
+  const [pdfRenderSuccess, setPdfRenderSuccess] = useState<boolean>(false);
+
+  const isRealBlobPdf = Boolean(
+    pdfUrl && (
+      pdfUrl.startsWith('blob:') ||
+      pdfUrl.startsWith('data:') ||
+      pdfUrl.startsWith('/') ||
+      pdfUrl.includes('.pdf') ||
+      pdfUrl.includes('oceraa-scans')
+    )
+  );
+
+  const safePageCount = Math.max(1, totalPages || pageCount);
+
+  // Load PDF Document when pdfUrl changes
+  useEffect(() => {
+    if (!isRealBlobPdf || !pdfUrl) {
+      setPdfDoc(null);
+      setPdfRenderSuccess(false);
+      return;
+    }
+
+    let isCancelled = false;
+    let activeLoadTask: any = null;
+    setPdfLoading(true);
+    setPdfRenderSuccess(false);
+
+    const loadPdf = async () => {
+      try {
+        const pdfjs = await getPdfJs();
+        if (!pdfjs) {
+          throw new Error('PDF.js library not available');
+        }
+
+        let docTask: any;
+        if (pdfUrl.startsWith('blob:') || pdfUrl.startsWith('data:')) {
+          // Fetch ArrayBuffer on main thread to prevent worker blob-fetch restrictions
+          const res = await fetch(pdfUrl);
+          const buf = await res.arrayBuffer();
+          if (isCancelled) return;
+          docTask = pdfjs.getDocument({ data: new Uint8Array(buf) });
+        } else {
+          docTask = pdfjs.getDocument(pdfUrl);
+        }
+        activeLoadTask = docTask;
+        const loadedDoc = await docTask.promise;
+        if (!isCancelled) {
+          setPdfDoc(loadedDoc);
+          if (loadedDoc.numPages > 0) {
+            setTotalPages(loadedDoc.numPages);
+          }
+          setPdfLoading(false);
+        }
+      } catch (err: any) {
+        if (!isCancelled) {
+          // If remote pre-signed URL was blocked or inaccessible, try backend proxy storage route
+          if (!pdfUrl.includes('/api/v1/storage/')) {
+            const fallbackUrl = `/api/v1/storage/scans/${rollNumber || '21CS042'}_midterm.pdf`;
+            try {
+              const res = await fetch(fallbackUrl);
+              if (res.ok) {
+                const buf = await res.arrayBuffer();
+                const pdfjs = await getPdfJs();
+                if (!isCancelled && pdfjs) {
+                  const fallbackDoc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+                  if (!isCancelled) {
+                    setPdfDoc(fallbackDoc);
+                    if (fallbackDoc.numPages > 0) setTotalPages(fallbackDoc.numPages);
+                    setPdfLoading(false);
+                    return;
+                  }
+                }
+              }
+            } catch {
+              // ignore
+            }
+          }
+          console.warn('PDF.js canvas rendering fallback:', err);
+          setPdfLoading(false);
+          setPdfRenderSuccess(false);
+        }
+      }
+    };
+
+    loadPdf();
+
+    return () => {
+      isCancelled = true;
+      if (activeLoadTask) {
+        try {
+          activeLoadTask.destroy();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [pdfUrl, isRealBlobPdf]);
+
+  // Render current page to canvas whenever page or pdfDoc changes
+  useEffect(() => {
+    if (!pdfDoc || !canvasRef.current) return;
+
+    let isCancelled = false;
+    let renderTask: any = null;
+    const pageNum = Math.max(1, Math.min(currentPage, pdfDoc.numPages || 1));
+
+    pdfDoc
+      .getPage(pageNum)
+      .then((page: any) => {
+        if (isCancelled || !canvasRef.current) return;
+
+        const canvas = canvasRef.current;
+        const context = canvas.getContext('2d');
+        if (!context) return;
+
+        // Fit to standard sheet width (560px)
+        const unscaledViewport = page.getViewport({ scale: 1.0 });
+        const targetScale = 560 / unscaledViewport.width;
+        const viewport = page.getViewport({ scale: targetScale });
+
+        // Handle high DPI displays for crisp rendering
+        const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+        canvas.width = Math.floor(viewport.width * dpr);
+        canvas.height = Math.floor(viewport.height * dpr);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+        const renderContext = {
+          canvasContext: context,
+          viewport: viewport,
+          transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+        };
+
+        renderTask = page.render(renderContext);
+        renderTask.promise
+          .then(() => {
+            if (!isCancelled) {
+              setPdfRenderSuccess(true);
+            }
+          })
+          .catch((renderErr: any) => {
+            if (renderErr?.name !== 'RenderingCancelledException') {
+              console.warn('Page render error:', renderErr);
+            }
+          });
+      })
+      .catch((pageErr: any) => {
+        if (!isCancelled) {
+          console.warn('Get page error:', pageErr);
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+      if (renderTask) {
+        try {
+          renderTask.cancel();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [pdfDoc, currentPage]);
 
   // Auto-switch page when highlight changes to a different page
   useEffect(() => {
@@ -58,7 +252,6 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
 
   // Mouse drag pan handlers for sub-100ms hardware pan
   const handleMouseDown = (e: React.MouseEvent) => {
-    // Left mouse button click
     if (e.button !== 0) return;
     setIsDragging(true);
     dragStartRef.current = {
@@ -112,12 +305,11 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
   };
 
   const handleNextPage = () => {
-    if (currentPage < pageCount) {
+    if (currentPage < safePageCount) {
       onPageChange(currentPage + 1);
     }
   };
 
-  // Check if current page has active highlight
   const showHighlight = activeHighlight && activeHighlight.page_number === currentPage;
 
   return (
@@ -238,29 +430,67 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
             willChange: 'transform',
           }}
         >
-          {/* Simulated or rendered scanned page sheet */}
+          {/* Main Answer Sheet Container */}
           <div
             data-testid="scanned-page-sheet"
-            className="w-[560px] h-[780px] bg-[#FFFFFF] text-[#000000] relative rounded shadow-xl border border-[#475569]/30 overflow-hidden"
+            className="w-[560px] min-h-[780px] bg-[#FFFFFF] text-[#000000] relative rounded shadow-xl border border-[#475569]/30 overflow-hidden flex flex-col"
           >
+            {/* Case 1: Image scan uploaded */}
             {pageImages[currentPage] ? (
               <img
                 src={pageImages[currentPage]}
                 alt={`Scanned booklet page ${currentPage}`}
                 className="w-full h-full object-contain pointer-events-none select-none"
               />
-            ) : pdfUrl ? (
+            ) : isRealBlobPdf ? (
+              /* Case 2: Real uploaded PDF file rendered via PDF.js Canvas + Native Embed fallback */
               <div
                 data-testid="pdf-sheet-container"
-                className="w-full h-full relative bg-[#F8FAFC] flex flex-col p-6"
+                className="w-full h-full min-h-[780px] relative bg-white flex flex-col"
               >
-                {/* Header of scanned paper */}
+                {pdfLoading && (
+                  <div className="absolute inset-0 bg-white/80 z-20 flex flex-col items-center justify-center space-y-2 text-xs font-mono text-slate-700">
+                    <Loader2 size={24} className="animate-spin text-blue-600" />
+                    <span>Rendering page {currentPage}...</span>
+                  </div>
+                )}
+
+                {/* PDF Canvas with actual document contents */}
+                <canvas
+                  ref={canvasRef}
+                  className={`w-full block bg-white ${pdfRenderSuccess ? 'opacity-100' : 'opacity-0'}`}
+                />
+
+                {/* Direct embed fallback if canvas is not yet ready or failed */}
+                {!pdfRenderSuccess && !pdfLoading && (
+                  <div className="w-full min-h-[780px] flex flex-col items-center justify-center p-4 bg-slate-100">
+                    <embed
+                      src={`${pdfUrl}#page=${currentPage}`}
+                      type="application/pdf"
+                      className="w-full h-[700px] border border-slate-300 rounded shadow"
+                    />
+                    <a
+                      href={pdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex items-center space-x-1.5 px-3 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded text-xs font-mono transition"
+                    >
+                      <span>Open Uploaded PDF in New Tab</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            ) : pdfUrl ? (
+              /* Case 3: Mock sample fallback for tests or default view */
+              <div
+                data-testid="pdf-sheet-container"
+                className="w-full h-full relative bg-[#F8FAFC] flex flex-col p-6 min-h-[780px]"
+              >
                 <div className="border-b-2 border-[#1E293B] pb-3 mb-4 flex justify-between items-center text-xs text-[#334155] font-mono">
                   <span>EXAMINATION ANSWER BOOKLET</span>
                   <span>PAGE {currentPage} OF {pageCount}</span>
                 </div>
 
-                {/* Rendered answer handwriting emulation lines matching booklet segments */}
                 <div className="flex-1 text-sm text-[#1E293B] font-serif leading-relaxed flex flex-col justify-between">
                   <div>
                     <div className="p-2.5 bg-sky-50/70 rounded border border-sky-200/70 text-xs text-sky-900 font-mono flex items-center justify-between mb-3">
@@ -359,13 +589,13 @@ export const PdfViewport: React.FC<PdfViewportProps> = ({
                   </div>
 
                   <div className="border-t border-slate-200 pt-2 flex justify-between items-center text-[11px] text-slate-500 font-mono">
-                    <span>Student: Amit Patel (21CS042)</span>
+                    <span>Student: {studentName || 'Amit Patel'} ({rollNumber || '21CS042'})</span>
                     <span>Triage: READY</span>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-slate-400">
+              <div className="w-full h-full flex items-center justify-center text-slate-400 min-h-[780px]">
                 Loading scanned booklet...
               </div>
             )}

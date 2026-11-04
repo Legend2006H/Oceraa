@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import secrets
 import uuid
-from typing import Any, Dict
+from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -13,7 +13,7 @@ from app.api.deps import (
     require_role,
     verify_tenant_access,
 )
-from app.core.security import create_access_token, verify_password
+from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.institution import Institution
 from app.models.otp import StudentOTP
 from app.models.user import User, UserRole
@@ -24,6 +24,7 @@ from app.schemas.auth import (
     StudentOTPVerifyRequest,
     StudentTokenResponse,
     TokenResponse,
+    UserCreateAdmin,
     UserRead,
 )
 from app.services.email_service import send_student_otp_email
@@ -77,13 +78,16 @@ def login(login_data: LoginRequest, db: Session = Depends(get_db)):
     role_str = (
         user.role.value if isinstance(user.role, UserRole) else str(user.role)
     )
-    access_token = create_access_token(
-        data={
-            "sub": str(user.id),
-            "institution_id": str(user.institution_id),
-            "role": role_str,
-        }
-    )
+    token_payload = {
+        "sub": str(user.id),
+        "institution_id": str(user.institution_id),
+        "role": role_str,
+    }
+    if role_str == UserRole.STUDENT.value:
+        token_payload["scope"] = "student:results:read"
+        token_payload["token_type"] = "student_access"
+
+    access_token = create_access_token(data=token_payload)
 
     return TokenResponse(
         access_token=access_token,
@@ -120,6 +124,66 @@ def tenant_isolated_route(
         "institution_id": str(institution_id),
         "user_id": str(current_user.id),
     }
+
+
+@router.get("/users", response_model=List[UserRead])
+def list_institution_users(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.INSTITUTION_ADMIN)),
+):
+    users = (
+        db.query(User)
+        .filter(User.institution_id == current_user.institution_id)
+        .order_by(User.created_at.desc())
+        .all()
+    )
+    return users
+
+
+@router.post("/users", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+def create_institution_user(
+    payload: UserCreateAdmin,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.INSTITUTION_ADMIN)),
+):
+    email = payload.email.strip().lower()
+    existing = (
+        db.query(User)
+        .filter(
+            User.institution_id == current_user.institution_id,
+            func.lower(User.email) == email,
+        )
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="User with this email already exists in institution",
+        )
+
+    hashed_pw = (
+        get_password_hash(payload.password)
+        if payload.password
+        else get_password_hash("password123")
+    )
+    role_val = (
+        payload.role.value if isinstance(payload.role, UserRole) else str(payload.role)
+    )
+
+    new_user = User(
+        id=uuid.uuid4(),
+        institution_id=current_user.institution_id,
+        email=email,
+        full_name=payload.full_name.strip(),
+        role=role_val,
+        roll_number=payload.roll_number.strip().upper() if payload.roll_number else None,
+        hashed_password=hashed_pw,
+        is_active=True,
+    )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return new_user
 
 
 @router.post(

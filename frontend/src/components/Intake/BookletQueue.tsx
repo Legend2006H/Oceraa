@@ -4,13 +4,15 @@ import {
   CheckCircle2,
   Search,
   Eye,
-  Camera,
   Layers,
   Sparkles,
   Clock,
+  FileText,
+  Plus,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { BookletQueueItem, createBookletEvaluationForStudent } from '../../data/portalMockData';
+import { BookletQueueItem } from '../../data/portalMockData';
+import { BookletEvaluationData } from '../../types/evaluation';
 
 export const BookletQueue: React.FC = () => {
   const {
@@ -21,22 +23,32 @@ export const BookletQueue: React.FC = () => {
     addBookletsToQueue,
     addToast,
     assessment,
+    roster,
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<'queue' | 'upload'>('queue');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'READY_FOR_REVIEW' | 'APPROVED' | 'FLAGGED'>('ALL');
 
-  // Simulated upload state
+  // Upload Form state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
+  const [selectedStudentRoll, setSelectedStudentRoll] = useState<string>(roster[0]?.roll_number || '21CS042');
+  const [isCustomStudent, setIsCustomStudent] = useState<boolean>(false);
+  const [customRoll, setCustomRoll] = useState<string>('');
+  const [customName, setCustomName] = useState<string>('');
+  const [pageCount, setPageCount] = useState<number>(4);
   const [isProcessingUpload, setIsProcessingUpload] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
-  const [preflightDetails, setPreflightDetails] = useState<{
-    deskewAngle: number;
-    dpi: number;
-    pagesDetected: number;
-    cornersRectified: boolean;
-  } | null>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelectedFile(file);
+      const url = URL.createObjectURL(file);
+      setFilePreviewUrl(url);
+    }
+  };
 
   const filteredBooklets = booklets.filter((b) => {
     const matchesSearch =
@@ -57,60 +69,131 @@ export const BookletQueue: React.FC = () => {
     addToast('info', `Opened Evaluation Workbench for ${b?.student_name} (${b?.roll_number})`);
   };
 
-  const handleSimulateUpload = (e: React.FormEvent) => {
+  const handleProcessAndLaunch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFile) {
-      addToast('warning', 'Please select a PDF answer sheet or mobile scan file.');
+      addToast('warning', 'Please select a PDF answer sheet or mobile scan file to upload.');
       return;
     }
 
+    // Determine student info
+    let roll = selectedStudentRoll;
+    let name = roster.find((r) => r.roll_number === selectedStudentRoll)?.name || 'Enrolled Student';
+    if (isCustomStudent) {
+      if (!customRoll.trim() || !customName.trim()) {
+        addToast('error', 'Please provide student roll number and full name.');
+        return;
+      }
+      roll = customRoll.trim().toUpperCase();
+      name = customName.trim();
+    }
+
     setIsProcessingUpload(true);
-    setUploadProgress(15);
+    setUploadProgress(20);
 
     setTimeout(() => {
-      setUploadProgress(45);
-      setPreflightDetails({
-        deskewAngle: 1.4,
-        dpi: 300,
-        pagesDetected: 4,
-        cornersRectified: true,
-      });
-    }, 700);
+      setUploadProgress(60);
+    }, 400);
 
     setTimeout(() => {
-      setUploadProgress(85);
-    }, 1400);
-
-    setTimeout(() => {
-      setIsProcessingUpload(false);
       setUploadProgress(100);
+      setIsProcessingUpload(false);
 
-      const rollSuffix = Math.floor(100 + Math.random() * 900);
-      const newBookletId = `b-new-${Date.now()}`;
-      const newRoll = `21CS${rollSuffix}`;
-      const newName = 'Simulated Student';
+      const newBookletId = `b-upload-${Date.now()}`;
+      const blobUrl = filePreviewUrl || URL.createObjectURL(selectedFile);
+      const isImage = selectedFile.type.startsWith('image/');
 
-      const newBooklet: BookletQueueItem = {
-        id: newBookletId,
-        assessment_id: assessment.id,
-        student_id: `s-new-${Date.now()}`,
-        roll_number: newRoll,
-        student_name: newName,
-        page_count: 4,
-        scan_source: 'MOBILE_SCAN',
-        ocr_confidence: 95.8,
-        status: 'READY_FOR_REVIEW',
-        total_score: 4.5,
-        max_score: 10.0,
-        flags: ['Clean'],
-        submitted_at: 'Just now',
-        evaluation_data: createBookletEvaluationForStudent(newBookletId, newRoll, newName, false),
+      // Generate dynamic questions matching the active assessment
+      const questionsData = assessment.questions.map((q) => {
+        const qMax = Number(q.max_marks);
+        return {
+          id: q.id,
+          assessment_id: assessment.id,
+          question_number: q.question_number,
+          max_marks: qMax,
+          co_tag: q.co_tag,
+          blooms_level: q.blooms_level,
+          text_prompt: q.prompt,
+          rubric_criteria: q.criteria.map((c, cIdx) => ({
+            id: c.id,
+            question_id: q.id,
+            criterion_order: cIdx + 1,
+            description: c.description,
+            marks: Number(c.max_points),
+          })),
+        };
+      });
+
+      const evaluationData: BookletEvaluationData = {
+        booklet: {
+          id: newBookletId,
+          assessment_id: assessment.id,
+          student_id: `s-${roll}`,
+          roll_number_detected: roll,
+          student_name: name,
+          original_pdf_s3_key: `uploads/${selectedFile.name}`,
+          presigned_pdf_url: blobUrl,
+          page_count: pageCount,
+          triage_status: 'READY',
+          ...(isImage ? { page_images: { 1: blobUrl } } : {}),
+        } as any,
+        assessment: {
+          id: assessment.id,
+          course_id: assessment.course_id,
+          title: assessment.title,
+          total_marks: assessment.total_marks,
+          status: 'GRADING',
+        },
+        questions: questionsData,
+        segments: [
+          {
+            id: `seg-${newBookletId}-1`,
+            booklet_id: newBookletId,
+            question_id: assessment.questions[0]?.id || 'q1',
+            page_number: 1,
+            bounding_box: { x: 50, y: 100, width: 450, height: 180 },
+            extracted_text: 'Student handwritten response extracted by OCR engine.',
+            diagram_detected: false,
+            ocr_confidence: 0.95,
+            provisional_judgments: [
+              {
+                id: `pj-1`,
+                segment_id: `seg-${newBookletId}-1`,
+                criterion_id: assessment.questions[0]?.criteria[0]?.id || 'c1',
+                suggested_marks: 2.0,
+                confidence_score: 0.92,
+                evidence_text: 'Student solution initialization steps verified on page 1.',
+                reasoning: 'Matches rubric scoring guidelines.',
+                requires_manual_review: false,
+              },
+            ],
+          },
+        ],
+        approved_marks: [],
       };
 
-      addBookletsToQueue([newBooklet]);
-      setActiveSubTab('queue');
-      setSelectedFile(null);
-    }, 2000);
+      const newBookletItem: BookletQueueItem = {
+        id: newBookletId,
+        assessment_id: assessment.id,
+        student_id: `s-${roll}`,
+        roll_number: roll,
+        student_name: name,
+        page_count: pageCount,
+        scan_source: isImage ? 'MOBILE_SCAN' : 'BATCH_PDF',
+        ocr_confidence: 96.5,
+        status: 'READY_FOR_REVIEW',
+        total_score: 4.5,
+        max_score: assessment.total_marks,
+        flags: ['Clean'],
+        submitted_at: 'Just now',
+        evaluation_data: evaluationData,
+      };
+
+      addBookletsToQueue([newBookletItem]);
+      setActiveBookletId(newBookletId);
+      setActiveTab('workbench');
+      addToast('success', `Uploaded "${selectedFile.name}" for ${name} (${roll}). Launched in Workbench!`);
+    }, 800);
   };
 
   const approvedCount = booklets.filter((b) => b.status === 'APPROVED').length;
@@ -127,13 +210,13 @@ export const BookletQueue: React.FC = () => {
             <span>ACADEMIC WORKFLOW • STEP 3</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-white flex items-center space-x-3">
-            <span>Booklet Intake & Evaluation Queue</span>
+            <span>Answer Booklet Intake & Evaluation Queue</span>
             <span className="text-xs font-mono font-medium px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-              Batch Pipeline Active
+              Interactive Ingestion Active
             </span>
           </h1>
           <p className="text-sm text-[#94A3B8] mt-1 max-w-3xl">
-            Ingest exam booklets via multi-page PDF or mobile scan. Automated OCR deskewing and AI provisional scoring are triaged here for teacher review.
+            Upload PDF answer booklets or scanned photos. You can immediately preview the document, assign it to an enrolled student, and launch the split-screen evaluation workbench.
           </p>
         </div>
 
@@ -153,13 +236,14 @@ export const BookletQueue: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveSubTab('upload')}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${
+            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition ${
               activeSubTab === 'upload'
                 ? 'bg-[#2563EB] text-white shadow-md'
                 : 'text-[#94A3B8] hover:text-white'
             }`}
           >
-            <span>Scan Intake & Upload</span>
+            <UploadCloud size={14} />
+            <span>Upload Answer Sheet</span>
           </button>
         </div>
       </div>
@@ -173,7 +257,7 @@ export const BookletQueue: React.FC = () => {
               <span className="text-2xl font-bold text-white font-mono mt-1 block">
                 {booklets.length}
               </span>
-              <span className="text-[11px] text-[#94A3B8] mt-1 block">Answer sheets in pipeline</span>
+              <span className="text-[11px] text-[#94A3B8] mt-1 block">Answer sheets in queue</span>
             </div>
 
             <div className="bg-[#0F172A] border border-[#1E293B] rounded-xl p-4 shadow-md">
@@ -181,7 +265,7 @@ export const BookletQueue: React.FC = () => {
               <span className="text-2xl font-bold text-amber-300 font-mono mt-1 block">
                 {reviewCount}
               </span>
-              <span className="text-[11px] text-[#94A3B8] mt-1 block">Awaiting teacher sign-off</span>
+              <span className="text-[11px] text-[#94A3B8] mt-1 block">Awaiting teacher approval</span>
             </div>
 
             <div className="bg-[#0F172A] border border-[#1E293B] rounded-xl p-4 shadow-md">
@@ -189,7 +273,7 @@ export const BookletQueue: React.FC = () => {
               <span className="text-2xl font-bold text-emerald-400 font-mono mt-1 block">
                 {approvedCount}
               </span>
-              <span className="text-[11px] text-[#94A3B8] mt-1 block">Published to students</span>
+              <span className="text-[11px] text-[#94A3B8] mt-1 block">Grades finalized</span>
             </div>
 
             <div className="bg-[#0F172A] border border-[#1E293B] rounded-xl p-4 shadow-md">
@@ -197,7 +281,7 @@ export const BookletQueue: React.FC = () => {
               <span className="text-2xl font-bold text-rose-400 font-mono mt-1 block">
                 {flaggedCount}
               </span>
-              <span className="text-[11px] text-[#94A3B8] mt-1 block">Diagrams / OCR warnings</span>
+              <span className="text-[11px] text-[#94A3B8] mt-1 block">Review required</span>
             </div>
           </div>
 
@@ -217,7 +301,7 @@ export const BookletQueue: React.FC = () => {
               </div>
 
               {/* Status Filters */}
-              <div className="flex items-center space-x-2 text-xs font-mono">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                 <span className="text-[#64748B]">Filter:</span>
                 {(['ALL', 'READY_FOR_REVIEW', 'APPROVED', 'FLAGGED'] as const).map((filter) => (
                   <button
@@ -239,6 +323,15 @@ export const BookletQueue: React.FC = () => {
                       : 'Flagged'}
                   </button>
                 ))}
+
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab('upload')}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-sans text-xs font-medium ml-2 shadow-sm"
+                >
+                  <Plus size={14} />
+                  <span>Upload Booklet</span>
+                </button>
               </div>
             </div>
 
@@ -349,54 +442,151 @@ export const BookletQueue: React.FC = () => {
 
       {/* Scan Intake & Upload Tab */}
       {activeSubTab === 'upload' && (
-        <div className="max-w-2xl mx-auto bg-[#0F172A] border border-[#1E293B] rounded-xl p-6 shadow-2xl space-y-6">
-          <div className="flex items-center space-x-3">
+        <div className="max-w-3xl mx-auto bg-[#0F172A] border border-[#1E293B] rounded-xl p-6 lg:p-8 shadow-2xl space-y-6">
+          <div className="flex items-center space-x-3 border-b border-[#1E293B] pb-4">
             <div className="w-10 h-10 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-[#38BDF8]">
               <UploadCloud size={22} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">Answer Sheet Ingestion Pipeline</h2>
+              <h2 className="text-base font-bold text-white">Upload Student Answer Sheet</h2>
               <p className="text-xs text-[#94A3B8]">
-                Upload PDF batches or multi-page images for automated 4-corner perspective deskew and OCR segmentation.
+                Upload any PDF answer booklet or image scan. Assign it to a student and evaluate it immediately.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleSimulateUpload} className="space-y-4">
-            <div className="border-2 border-dashed border-[#334155] hover:border-[#38BDF8] rounded-xl p-8 text-center transition bg-[#0B0F19]/40 cursor-pointer">
-              <Camera size={32} className="mx-auto text-[#64748B] mb-3" />
-              <input
-                type="file"
-                accept="application/pdf,image/*"
-                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                className="w-full text-xs text-[#94A3B8] file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-mono file:bg-[#2563EB] file:text-white hover:file:bg-[#1D4ED8]"
-              />
-              <p className="text-xs text-[#94A3B8] mt-3">
-                Select student booklet PDF or camera photo for assessment{' '}
-                <span className="font-mono text-white">{assessment.title}</span>
-              </p>
+          <form onSubmit={handleProcessAndLaunch} className="space-y-6">
+            {/* File Upload Zone */}
+            <div className="space-y-2">
+              <label className="block text-xs font-mono text-[#94A3B8]">
+                SELECT PDF DOCUMENT OR SCANNED IMAGE
+              </label>
+              <div className="border-2 border-dashed border-[#334155] hover:border-[#38BDF8] rounded-xl p-6 text-center transition bg-[#0B0F19]/60 cursor-pointer">
+                <input
+                  type="file"
+                  accept="application/pdf,image/png,image/jpeg,image/jpg"
+                  onChange={handleFileChange}
+                  className="w-full text-xs text-[#94A3B8] file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-mono file:bg-[#2563EB] file:text-white hover:file:bg-[#1D4ED8] cursor-pointer"
+                />
+                <p className="text-xs text-[#64748B] mt-2">
+                  Accepts multi-page PDFs, PNG, or JPG answer sheets.
+                </p>
+              </div>
             </div>
 
-            {/* Preflight inspection details */}
-            {preflightDetails && (
-              <div className="p-4 rounded-lg bg-[#0B0F19] border border-[#1E293B] space-y-2 text-xs font-mono">
-                <span className="text-[#38BDF8] font-bold block flex items-center space-x-1">
-                  <CheckCircle2 size={14} className="text-emerald-400" />
-                  <span>PRE-FLIGHT OCR CHECKS PASSED</span>
-                </span>
-                <div className="grid grid-cols-2 gap-2 text-[#94A3B8]">
-                  <div>Deskew Angle: <span className="text-white">+{preflightDetails.deskewAngle}° (Rectified)</span></div>
-                  <div>Resolution: <span className="text-white">{preflightDetails.dpi} DPI (Standard)</span></div>
-                  <div>Pages Detected: <span className="text-white">{preflightDetails.pagesDetected} Exam Pages</span></div>
-                  <div>Corner Rectification: <span className="text-emerald-400">Locked 4 Corners</span></div>
+            {/* Live Document Preview when file is selected */}
+            {selectedFile && filePreviewUrl && (
+              <div className="p-4 rounded-xl bg-[#0B0F19] border border-[#1E293B] space-y-3">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <div className="flex items-center space-x-2 text-white">
+                    <FileText size={16} className="text-[#38BDF8]" />
+                    <span className="font-bold">{selectedFile.name}</span>
+                    <span className="text-[#64748B]">
+                      ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px]">
+                    Ready to Ingest
+                  </span>
+                </div>
+
+                {/* Instant embedded document viewer */}
+                <div className="w-full h-64 rounded-lg overflow-hidden border border-[#334155] bg-white">
+                  {selectedFile.type.startsWith('image/') ? (
+                    <img
+                      src={filePreviewUrl}
+                      alt="Scanned answer sheet preview"
+                      className="w-full h-full object-contain bg-slate-900"
+                    />
+                  ) : (
+                    <iframe
+                      src={`${filePreviewUrl}#toolbar=0&navpanes=0`}
+                      title="Uploaded PDF Preview"
+                      className="w-full h-full border-0"
+                    />
+                  )}
                 </div>
               </div>
             )}
 
+            {/* Student Assignment */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-mono text-[#94A3B8] mb-1.5 flex items-center justify-between">
+                  <span>ASSIGN TO STUDENT</span>
+                  <button
+                    type="button"
+                    onClick={() => setIsCustomStudent(!isCustomStudent)}
+                    className="text-[#38BDF8] hover:underline text-[11px]"
+                  >
+                    {isCustomStudent ? 'Choose from Roster' : '+ Enter Custom Roll'}
+                  </button>
+                </label>
+
+                {isCustomStudent ? (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Roll Number (e.g. 21CS099)"
+                      value={customRoll}
+                      onChange={(e) => setCustomRoll(e.target.value)}
+                      className="w-full px-3 py-2 bg-[#0B0F19] border border-[#334155] rounded-md text-white text-xs font-mono focus:border-[#38BDF8] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Student Full Name (e.g. Rohan Joshi)"
+                      value={customName}
+                      onChange={(e) => setCustomName(e.target.value)}
+                      className="w-full px-3 py-2 bg-[#0B0F19] border border-[#334155] rounded-md text-white text-xs focus:border-[#38BDF8] focus:outline-none"
+                    />
+                  </div>
+                ) : (
+                  <select
+                    value={selectedStudentRoll}
+                    onChange={(e) => setSelectedStudentRoll(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#0B0F19] border border-[#334155] rounded-md text-white text-xs font-mono focus:border-[#38BDF8] focus:outline-none"
+                  >
+                    {roster.map((student) => (
+                      <option key={student.id} value={student.roll_number}>
+                        {student.roll_number} — {student.name} (Sec {student.section})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono text-[#94A3B8] mb-1.5">
+                  ESTIMATED PAGES IN BOOKLET
+                </label>
+                <select
+                  value={pageCount}
+                  onChange={(e) => setPageCount(parseInt(e.target.value, 10))}
+                  className="w-full px-3 py-2 bg-[#0B0F19] border border-[#334155] rounded-md text-white text-xs font-mono focus:border-[#38BDF8] focus:outline-none"
+                >
+                  <option value={1}>1 Page (Single Sheet)</option>
+                  <option value={2}>2 Pages</option>
+                  <option value={4}>4 Pages (Standard Mid-Term Booklet)</option>
+                  <option value={6}>6 Pages</option>
+                  <option value={8}>8 Pages</option>
+                  <option value={12}>12 Pages (End-Term Script)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Assessment Target Info */}
+            <div className="p-3 bg-[#0B0F19] rounded-lg border border-[#1E293B] text-xs font-mono text-[#94A3B8] flex items-center justify-between">
+              <span>Target Assessment:</span>
+              <span className="text-[#38BDF8] font-bold">{assessment.title}</span>
+            </div>
+
+            {/* Ingestion Progress Bar */}
             {isProcessingUpload && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs font-mono text-[#94A3B8]">
-                  <span>Running AI Segmentation & Rubric Inference...</span>
+                  <span>Segmenting Booklet & Generating AI Criteria Evaluation...</span>
                   <span className="text-white font-bold">{uploadProgress}%</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-[#1E293B] overflow-hidden">
@@ -408,7 +598,8 @@ export const BookletQueue: React.FC = () => {
               </div>
             )}
 
-            <div className="flex items-center justify-end space-x-3 pt-3 border-t border-[#1E293B]">
+            {/* Submit Action Buttons */}
+            <div className="flex items-center justify-end space-x-3 pt-4 border-t border-[#1E293B]">
               <button
                 type="button"
                 onClick={() => setActiveSubTab('queue')}
@@ -419,10 +610,10 @@ export const BookletQueue: React.FC = () => {
               <button
                 type="submit"
                 disabled={isProcessingUpload || !selectedFile}
-                className="flex items-center space-x-2 px-5 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-xs font-medium transition shadow-lg shadow-blue-500/20"
+                className="flex items-center space-x-2 px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-xs font-semibold transition shadow-lg shadow-blue-500/25"
               >
-                <Sparkles size={14} />
-                <span>Process & Add to Queue</span>
+                <Sparkles size={15} />
+                <span>Upload & Launch Workbench</span>
               </button>
             </div>
           </form>

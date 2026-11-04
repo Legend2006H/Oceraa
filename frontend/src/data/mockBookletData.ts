@@ -2,27 +2,27 @@ import { BookletEvaluationData } from '../types/evaluation';
 
 export const mockEvaluationData: BookletEvaluationData = {
   booklet: {
-    id: 'b1111111-1111-1111-1111-111111111111',
-    assessment_id: 'a1111111-1111-1111-1111-111111111111',
-    student_id: 's1111111-1111-1111-1111-111111111111',
+    id: 'ba000001-0000-0000-0000-000000000001',
+    assessment_id: 'aa000001-0000-0000-0000-000000000001',
+    student_id: 'c0000001-0000-0000-0000-000000000001',
     roll_number_detected: '21CS042',
     student_name: 'Amit Patel',
     original_pdf_s3_key: 'scans/amit_patel_midterm.pdf',
-    presigned_pdf_url: 'https://example.com/scans/amit.pdf',
+    presigned_pdf_url: '/api/v1/storage/scans/amit_patel_midterm.pdf',
     page_count: 4,
     triage_status: 'READY',
   },
   assessment: {
-    id: 'a1111111-1111-1111-1111-111111111111',
-    course_id: 'c1111111-1111-1111-1111-111111111111',
+    id: 'aa000001-0000-0000-0000-000000000001',
+    course_id: 'ca000001-0000-0000-0000-000000000001',
     title: 'CS201 Data Structures & Algorithms Mid-Term',
     total_marks: 30.0,
     status: 'GRADING',
   },
   questions: [
     {
-      id: 'q1',
-      assessment_id: 'a1111111-1111-1111-1111-111111111111',
+      id: 'da000001-0000-0000-0000-000000000001',
+      assessment_id: 'aa000001-0000-0000-0000-000000000001',
       question_number: 1,
       max_marks: 5.0,
       co_tag: 'CO3',
@@ -30,15 +30,15 @@ export const mockEvaluationData: BookletEvaluationData = {
       text_prompt: 'Explain Dijkstra algorithm with pseudo-code and analysis.',
       rubric_criteria: [
         {
-          id: 'c1',
-          question_id: 'q1',
+          id: 'ea000001-0000-0000-0000-000000000001',
+          question_id: 'da000001-0000-0000-0000-000000000001',
           criterion_order: 1,
           description: 'Initialization of distance array and priority queue',
           marks: 2.0,
         },
         {
-          id: 'c2',
-          question_id: 'q1',
+          id: 'ea000002-0000-0000-0000-000000000002',
+          question_id: 'da000001-0000-0000-0000-000000000001',
           criterion_order: 2,
           description: 'Priority queue relaxation loop logic',
           marks: 3.0,
@@ -46,8 +46,8 @@ export const mockEvaluationData: BookletEvaluationData = {
       ],
     },
     {
-      id: 'q2',
-      assessment_id: 'a1111111-1111-1111-1111-111111111111',
+      id: 'da000002-0000-0000-0000-000000000002',
+      assessment_id: 'aa000001-0000-0000-0000-000000000001',
       question_number: 2,
       max_marks: 5.0,
       co_tag: 'CO2',
@@ -55,8 +55,8 @@ export const mockEvaluationData: BookletEvaluationData = {
       text_prompt: 'Draw circuit schematic diagram and calculate total impedance.',
       rubric_criteria: [
         {
-          id: 'c3',
-          question_id: 'q2',
+          id: 'ea000003-0000-0000-0000-000000000003',
+          question_id: 'da000002-0000-0000-0000-000000000002',
           criterion_order: 1,
           description: 'Circuit schematic diagram with inductors',
           marks: 5.0,
@@ -66,9 +66,9 @@ export const mockEvaluationData: BookletEvaluationData = {
   ],
   segments: [
     {
-      id: 'seg1',
-      booklet_id: 'b1111111-1111-1111-1111-111111111111',
-      question_id: 'q1',
+      id: 'fa000001-0000-0000-0000-000000000001',
+      booklet_id: 'ba000001-0000-0000-0000-000000000001',
+      question_id: 'da000001-0000-0000-0000-000000000001',
       page_number: 1,
       bounding_box: { x: 0.15, y: 0.2, width: 0.7, height: 0.15 },
       extracted_text: 'Distance array initialized to infinity and source to 0.',
@@ -76,9 +76,9 @@ export const mockEvaluationData: BookletEvaluationData = {
       ocr_confidence: 0.95,
       provisional_judgments: [
         {
-          id: 'pj1',
-          segment_id: 'seg1',
-          criterion_id: 'c1',
+          id: 'ga000001-0000-0000-0000-000000000001',
+          segment_id: 'fa000001-0000-0000-0000-000000000001',
+          criterion_id: 'ea000001-0000-0000-0000-000000000001',
           suggested_marks: 2.0,
           confidence_score: 0.92,
           evidence_text: 'Distance array initialized to infinity and source to 0.',
@@ -88,9 +88,9 @@ export const mockEvaluationData: BookletEvaluationData = {
       ],
     },
     {
-      id: 'seg2',
-      booklet_id: 'b1111111-1111-1111-1111-111111111111',
-      question_id: 'q1',
+      id: 'fa000002-0000-0000-0000-000000000002',
+      booklet_id: 'ba000001-0000-0000-0000-000000000001',
+      question_id: 'da000001-0000-0000-0000-000000000001',
       page_number: 2,
       bounding_box: { x: 0.1, y: 0.35, width: 0.8, height: 0.25 },
       extracted_text: 'While priority queue is not empty, pop u and relax all neighbors (u, v).',
@@ -98,9 +98,9 @@ export const mockEvaluationData: BookletEvaluationData = {
       ocr_confidence: 0.88,
       provisional_judgments: [
         {
-          id: 'pj2',
-          segment_id: 'seg2',
-          criterion_id: 'c2',
+          id: 'ga000002-0000-0000-0000-000000000002',
+          segment_id: 'fa000002-0000-0000-0000-000000000002',
+          criterion_id: 'ea000002-0000-0000-0000-000000000002',
           suggested_marks: 2.5,
           confidence_score: 0.85,
           evidence_text: 'While priority queue is not empty, pop u and relax all neighbors (u, v).',
@@ -110,9 +110,9 @@ export const mockEvaluationData: BookletEvaluationData = {
       ],
     },
     {
-      id: 'seg3',
-      booklet_id: 'b1111111-1111-1111-1111-111111111111',
-      question_id: 'q2',
+      id: 'fa000003-0000-0000-0000-000000000003',
+      booklet_id: 'ba000001-0000-0000-0000-000000000001',
+      question_id: 'da000002-0000-0000-0000-000000000002',
       page_number: 3,
       bounding_box: { x: 0.1, y: 0.1, width: 0.8, height: 0.5 },
       extracted_text: 'Hand drawn RLC circuit schematic diagram',
@@ -120,9 +120,9 @@ export const mockEvaluationData: BookletEvaluationData = {
       ocr_confidence: 0.65,
       provisional_judgments: [
         {
-          id: 'pj3',
-          segment_id: 'seg3',
-          criterion_id: 'c3',
+          id: 'ga000003-0000-0000-0000-000000000003',
+          segment_id: 'fa000003-0000-0000-0000-000000000003',
+          criterion_id: 'ea000003-0000-0000-0000-000000000003',
           suggested_marks: 0.0,
           confidence_score: 0.4,
           evidence_text: 'Hand drawn RLC circuit schematic diagram',
@@ -133,4 +133,3 @@ export const mockEvaluationData: BookletEvaluationData = {
     },
   ],
 };
-

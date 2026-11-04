@@ -18,6 +18,8 @@ export const StudentPortalView: React.FC = () => {
     submitStudentInquiry,
     addToast,
     assessment,
+    booklets,
+    roster,
   } = useApp();
 
   const [showInquiryModal, setShowInquiryModal] = useState<boolean>(false);
@@ -25,23 +27,38 @@ export const StudentPortalView: React.FC = () => {
   const [inquiryCategory, setInquiryCategory] = useState<string>('Step Marks Verification');
   const [inquiryReason, setInquiryReason] = useState<string>('');
 
+  const matchingBooklet = booklets.find((b) => b.roll_number === studentRoll) || booklets[0];
+  const matchingStudent = roster.find((s) => s.roll_number === studentRoll);
+
+  const studentName = matchingBooklet?.student_name || matchingStudent?.name || 'Amit Patel';
+  const obtainedScore = matchingBooklet ? matchingBooklet.total_score : 4.5;
+  const maxScore = matchingBooklet ? matchingBooklet.max_score : assessment.total_marks;
+  const percentage = ((obtainedScore / (maxScore || 1)) * 100).toFixed(1);
+
   // Generate dynamic marksheet data based on selected student
   const studentData: StudentMarksheetResponse = {
     ...mockMarksheetData,
+    booklet: {
+      ...mockMarksheetData.booklet,
+      id: matchingBooklet?.id || mockMarksheetData.booklet.id,
+      presigned_pdf_url:
+        matchingBooklet?.evaluation_data.booklet.presigned_pdf_url ||
+        mockMarksheetData.booklet.presigned_pdf_url,
+      page_count: matchingBooklet?.page_count || 4,
+    },
     student: {
       id: `s-${studentRoll}`,
       roll_number: studentRoll,
-      full_name:
-        studentRoll === '21CS042'
-          ? 'Amit Patel'
-          : studentRoll === '21CS058'
-          ? 'Priya Sharma'
-          : 'Rahul Verma',
+      full_name: studentName,
       email: `${studentRoll.toLowerCase()}@college.edu`,
     },
     assessment: {
       ...mockMarksheetData.assessment,
       title: assessment.title,
+      total_marks: String(maxScore),
+      total_obtained_marks: String(obtainedScore),
+      percentage: percentage,
+      status: matchingBooklet?.status === 'APPROVED' ? 'PUBLISHED' : 'EVALUATION_IN_PROGRESS',
     },
   };
 
@@ -85,24 +102,21 @@ export const StudentPortalView: React.FC = () => {
 
         {/* Quick Student Switcher for Demo testing */}
         <div className="flex items-center space-x-2 bg-[#0F172A] p-2 rounded-xl border border-[#1E293B] shrink-0">
-          <span className="text-xs text-[#64748B] font-mono mr-1">Switch Student:</span>
-          {(['21CS042', '21CS058', '21CS019'] as const).map((roll) => (
-            <button
-              key={roll}
-              type="button"
-              onClick={() => {
-                setStudentRoll(roll);
-                addToast('info', `Viewing Marksheet for Student ${roll}`);
-              }}
-              className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold transition ${
-                studentRoll === roll
-                  ? 'bg-[#2563EB] text-white shadow-md'
-                  : 'text-[#94A3B8] hover:text-white bg-[#0B0F19]'
-              }`}
-            >
-              {roll}
-            </button>
-          ))}
+          <span className="text-xs text-[#64748B] font-mono mr-1">Select Student:</span>
+          <select
+            value={studentRoll}
+            onChange={(e) => {
+              setStudentRoll(e.target.value);
+              addToast('info', `Viewing Marksheet for Student ${e.target.value}`);
+            }}
+            className="bg-[#0B0F19] text-[#38BDF8] border border-[#334155] rounded-md px-2.5 py-1 text-xs font-mono font-bold focus:outline-none"
+          >
+            {booklets.map((b) => (
+              <option key={b.id} value={b.roll_number}>
+                {b.roll_number} — {b.student_name} ({b.status === 'APPROVED' ? 'Approved' : 'Provisional'})
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 

@@ -37,6 +37,30 @@ from app.services.segmentation_service import run_segmentation_task
 router = APIRouter()
 
 
+@router.get("", response_model=List[AssessmentRead])
+@router.get("/", response_model=List[AssessmentRead], include_in_schema=False)
+def list_assessments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    user_courses = (
+        db.query(Course.id)
+        .filter(Course.institution_id == current_user.institution_id)
+        .all()
+    )
+    course_ids = [c[0] for c in user_courses]
+    assessments = (
+        db.query(Assessment)
+        .options(
+            selectinload(Assessment.questions).selectinload(Question.rubric_criteria)
+        )
+        .filter(Assessment.course_id.in_(course_ids))
+        .order_by(Assessment.created_at.desc())
+        .all()
+    )
+    return assessments
+
+
 @router.post("", response_model=AssessmentRead, status_code=status.HTTP_201_CREATED)
 @router.post("/", response_model=AssessmentRead, status_code=status.HTTP_201_CREATED, include_in_schema=False)
 def create_assessment(

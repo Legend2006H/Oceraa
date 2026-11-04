@@ -72,3 +72,29 @@ class StudentMarksheetResponse(BaseModel):
     questions: List[StudentQuestionMark] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class StudentEnrolledCourseRead(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    description: Optional[str] = None
+    instructor_name: Optional[str] = None
+    enrolled_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class StudentAssessmentItemRead(BaseModel):
+    id: uuid.UUID
+    course_id: uuid.UUID
+    course_code: Optional[str] = None
+    title: str
+    total_marks: Decimal
+    status: str
+    published_at: Optional[datetime] = None
+    booklet_id: Optional[uuid.UUID] = None
+    total_obtained_marks: Optional[Decimal] = None
+    is_evaluated: bool = False
+
+    model_config = ConfigDict(from_attributes=True)

@@ -13,6 +13,10 @@ import {
   Info,
   X,
   Building,
+  UserCheck,
+  LogOut,
+  LogIn,
+  Sliders,
 } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { CourseManagement } from './components/Courses/CourseManagement';
@@ -22,6 +26,8 @@ import { WorkbenchWrapper } from './components/EvaluationWorkbench/WorkbenchWrap
 import { TeacherInboxWrapper } from './components/TeacherInbox/TeacherInboxWrapper';
 import { StudentPortalView } from './components/StudentPortal/StudentPortalView';
 import { NbaAnalyticsView } from './components/Analytics/NbaAnalyticsView';
+import { AdminPortalView } from './components/Admin/AdminPortalView';
+import { AuthModal } from './components/Auth/AuthModal';
 
 const MainShell: React.FC = () => {
   const {
@@ -36,6 +42,10 @@ const MainShell: React.FC = () => {
     booklets,
     toasts,
     removeToast,
+    currentUser,
+    isAuthModalOpen,
+    setIsAuthModalOpen,
+    logout,
   } = useApp();
 
   const openInquiriesCount = inquiries.filter((inq) => inq.status === 'OPEN').length;
@@ -60,7 +70,7 @@ const MainShell: React.FC = () => {
               </div>
               <p className="text-[11px] text-[#94A3B8] font-mono truncate max-w-xs flex items-center space-x-1">
                 <Building size={11} className="text-[#64748B]" />
-                <span>St. Jude Institute of Technology</span>
+                <span>Apex Institute of Technology</span>
               </p>
             </div>
           </div>
@@ -69,9 +79,18 @@ const MainShell: React.FC = () => {
 
           {/* Active Assessment Chip */}
           <div className="hidden lg:flex items-center space-x-2 px-2.5 py-1 rounded-md bg-[#0B0F19] border border-[#1E293B] text-xs font-mono">
-            <span className="text-[#38BDF8] font-semibold">{assessment.course_code}</span>
+            <span className="text-[#38BDF8] font-semibold">{assessment.course_code || 'CS201'}</span>
             <span className="text-[#64748B]">•</span>
             <span className="text-[#94A3B8] truncate max-w-sm">{assessment.title}</span>
+            <span className={`ml-2 px-1.5 py-0.2 rounded text-[10px] font-semibold ${
+              assessment.status === 'PUBLISHED'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                : assessment.status === 'REVIEW_READY'
+                ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+            }`}>
+              {assessment.status}
+            </span>
           </div>
         </div>
 
@@ -89,7 +108,7 @@ const MainShell: React.FC = () => {
               }`}
             >
               <ShieldCheck size={13} />
-              <span>Teacher / Evaluator</span>
+              <span>Teacher</span>
             </button>
             <button
               type="button"
@@ -101,9 +120,61 @@ const MainShell: React.FC = () => {
               }`}
             >
               <GraduationCap size={13} />
-              <span>Student Portal</span>
+              <span>Student</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole('ADMIN')}
+              className={`flex items-center space-x-1.5 px-3 py-1 rounded-md text-xs font-medium transition ${
+                role === 'ADMIN'
+                  ? 'bg-[#2563EB] text-white shadow-md'
+                  : 'text-[#94A3B8] hover:text-white'
+              }`}
+            >
+              <Sliders size={13} />
+              <span>Admin</span>
             </button>
           </div>
+
+          {/* User Profile / Auth Button */}
+          {currentUser ? (
+            <div className="flex items-center space-x-2 bg-[#0B0F19] border border-[#1E293B] px-2.5 py-1 rounded-lg">
+              <UserCheck size={13} className="text-emerald-400" />
+              <div className="flex flex-col text-left">
+                <span className="text-[11px] font-medium text-white leading-tight">
+                  {currentUser.full_name}
+                </span>
+                <span className="text-[9px] text-[#64748B] font-mono leading-tight">
+                  {currentUser.role}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true)}
+                className="text-[10px] text-[#38BDF8] hover:underline ml-1"
+                title="Switch Account"
+              >
+                Switch
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                className="text-[#64748B] hover:text-rose-400 ml-1 transition"
+                title="Sign Out"
+              >
+                <LogOut size={12} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsAuthModalOpen(true)}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB]/20 border border-[#2563EB]/40 text-[#38BDF8] hover:bg-[#2563EB]/30 transition"
+            >
+              <LogIn size={13} />
+              <span>Sign In / Auth</span>
+            </button>
+          )}
 
           {/* Live vs Demo Toggle */}
           <button
@@ -116,7 +187,7 @@ const MainShell: React.FC = () => {
             }`}
             title="Toggle between Live API and Preloaded Assessment Dataset"
           >
-            {isLiveMode ? '● Live Backend' : '○ Demo Dataset'}
+            {isLiveMode ? '● Live API' : '○ Offline Demo'}
           </button>
         </div>
       </header>
@@ -127,7 +198,7 @@ const MainShell: React.FC = () => {
         <aside className="w-56 bg-[#0F172A] border-r border-[#1E293B] flex flex-col justify-between shrink-0 select-none">
           {/* Navigation Links */}
           <div className="p-3 space-y-1">
-            {role === 'TEACHER' ? (
+            {role === 'TEACHER' && (
               <>
                 <div className="px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
                   Academic Workflow
@@ -237,7 +308,9 @@ const MainShell: React.FC = () => {
                   </div>
                 </button>
               </>
-            ) : (
+            )}
+
+            {role === 'STUDENT' && (
               <>
                 <div className="px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
                   Student Perspectives
@@ -255,6 +328,29 @@ const MainShell: React.FC = () => {
                   <div className="flex items-center space-x-2.5">
                     <GraduationCap size={15} />
                     <span>Marksheet & Booklet</span>
+                  </div>
+                </button>
+              </>
+            )}
+
+            {role === 'ADMIN' && (
+              <>
+                <div className="px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+                  Institutional Admin
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('admin')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                    activeTab === 'admin'
+                      ? 'bg-[#2563EB] text-white shadow-md'
+                      : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]/60'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <Sliders size={15} />
+                    <span>Governance & Users</span>
                   </div>
                 </button>
               </>
@@ -280,8 +376,12 @@ const MainShell: React.FC = () => {
           {activeTab === 'inbox' && <TeacherInboxWrapper />}
           {activeTab === 'analytics' && <NbaAnalyticsView />}
           {activeTab === 'student_portal' && <StudentPortalView />}
+          {activeTab === 'admin' && <AdminPortalView />}
         </main>
       </div>
+
+      {/* Auth Modal */}
+      <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
 
       {/* Floating Global Toasts */}
       <div className="fixed bottom-4 right-4 z-50 flex flex-col space-y-2 pointer-events-none">

@@ -1,7 +1,14 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import os
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from sqlalchemy import text
 from app.core.config import settings
+from app.core.storage import LOCAL_STORAGE_DIR
+from app.db.base import Base
+from app.db.session import engine, SessionLocal
+from app.db.seed import seed_database
 from app.api.v1.health import router as health_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.courses import router as courses_router
@@ -15,7 +22,15 @@ from app.api.v1.intake import router as intake_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup tasks if needed
+    # Auto-seed initial demo dataset if database is empty
+    try:
+        db = SessionLocal()
+        try:
+            seed_database(db)
+        finally:
+            db.close()
+    except Exception as exc:
+        print(f"[Lifespan] Database seed note: {exc}")
     yield
     # Shutdown tasks if needed
 
@@ -47,6 +62,24 @@ app.include_router(booklets_router, prefix="/api/v1/booklets", tags=["booklets"]
 app.include_router(student_router, prefix="/api/v1/student", tags=["student"])
 app.include_router(inquiries_router, prefix="/api/v1", tags=["inquiries"])
 app.include_router(intake_router, prefix="/api/v1/intake", tags=["intake"])
+
+
+@app.api_route("/api/v1/storage/{key:path}", methods=["GET", "HEAD"])
+def serve_storage_file(key: str):
+    path = os.path.join(LOCAL_STORAGE_DIR, key)
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="File not found in storage")
+    return FileResponse(path)
+
+
+@app.post("/api/v1/seed")
+def trigger_seed():
+    db = SessionLocal()
+    try:
+        result = seed_database(db)
+        return result
+    finally:
+        db.close()
 
 
 @app.get("/")

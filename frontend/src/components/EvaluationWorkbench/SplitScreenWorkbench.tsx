@@ -512,6 +512,9 @@ export const SplitScreenWorkbench: React.FC<SplitScreenWorkbenchProps> = ({
           currentPage={currentPage}
           onPageChange={setCurrentPage}
           activeHighlight={activeHighlight}
+          pageImages={(data.booklet as any).page_images}
+          studentName={data.booklet.student_name || undefined}
+          rollNumber={data.booklet.roll_number_detected || undefined}
         />
       </div>
 

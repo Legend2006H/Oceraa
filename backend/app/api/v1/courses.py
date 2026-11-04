@@ -18,6 +18,8 @@ from app.schemas.course import (
     ERPSyncResult,
     RosterImportResult,
     RosterRowError,
+    SingleStudentEnrollRequest,
+    StudentRosterItemRead,
 )
 from app.services.erp_service import ERPSyncService
 from app.services.roster_parser import parse_and_validate_roster_csv
@@ -141,6 +143,131 @@ def get_course(
             detail="Cross-tenant access forbidden",
         )
     return course
+
+
+@router.get("/{id}/students", response_model=List[StudentRosterItemRead])
+def get_course_students(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    course = db.query(Course).filter(Course.id == id).first()
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found",
+        )
+    if str(course.institution_id) != str(current_user.institution_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    enrollments = (
+        db.query(Enrollment)
+        .filter(Enrollment.course_id == id)
+        .order_by(Enrollment.enrolled_at.asc())
+        .all()
+    )
+
+    items = []
+    for enr in enrollments:
+        student = enr.student
+        if student:
+            items.append(
+                StudentRosterItemRead(
+                    id=student.id,
+                    roll_number=student.roll_number,
+                    name=student.full_name,
+                    email=student.email,
+                    enrolled_at=enr.enrolled_at,
+                    status="ACTIVE" if student.is_active else "INACTIVE",
+                )
+            )
+    return items
+
+
+@router.post("/{id}/students", response_model=StudentRosterItemRead, status_code=status.HTTP_201_CREATED)
+def enroll_single_student(
+    id: uuid.UUID,
+    payload: SingleStudentEnrollRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    course = db.query(Course).filter(Course.id == id).first()
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found",
+        )
+    if str(course.institution_id) != str(current_user.institution_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # Find or create user
+    roll = payload.roll_number.strip().upper()
+    email = payload.email.strip().lower()
+    name = payload.name.strip()
+
+    student = (
+        db.query(User)
+        .filter(
+            User.institution_id == current_user.institution_id,
+            User.roll_number == roll,
+        )
+        .first()
+    )
+    if not student:
+        student = (
+            db.query(User)
+            .filter(
+                User.institution_id == current_user.institution_id,
+                func.lower(User.email) == email,
+            )
+            .first()
+        )
+
+    if not student:
+        student = User(
+            id=uuid.uuid4(),
+            institution_id=current_user.institution_id,
+            email=email,
+            full_name=name,
+            roll_number=roll,
+            role=UserRole.STUDENT.value,
+            is_active=True,
+        )
+        db.add(student)
+        db.flush()
+
+    # Check enrollment
+    existing_enr = (
+        db.query(Enrollment)
+        .filter(Enrollment.course_id == id, Enrollment.student_id == student.id)
+        .first()
+    )
+    if not existing_enr:
+        existing_enr = Enrollment(
+            id=uuid.uuid4(),
+            course_id=id,
+            student_id=student.id,
+        )
+        db.add(existing_enr)
+        db.commit()
+        db.refresh(existing_enr)
+
+    return StudentRosterItemRead(
+        id=student.id,
+        roll_number=student.roll_number,
+        name=student.full_name,
+        email=student.email,
+        enrolled_at=existing_enr.enrolled_at,
+        status="ACTIVE" if student.is_active else "INACTIVE",
+    )
 
 
 @router.post(

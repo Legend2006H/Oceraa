@@ -12,6 +12,14 @@ class LoginRequest(BaseModel):
     institution_code: Optional[str] = None
 
 
+class UserCreateAdmin(BaseModel):
+    email: str
+    full_name: str
+    role: UserRole
+    roll_number: Optional[str] = None
+    password: Optional[str] = None
+
+
 class UserRead(BaseModel):
     id: uuid.UUID
     institution_id: uuid.UUID

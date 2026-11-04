@@ -4,6 +4,47 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class StudentRosterItemRead(BaseModel):
+    id: uuid.UUID
+    roll_number: Optional[str] = None
+    name: str
+    email: str
+    enrolled_at: datetime
+    status: str = "ACTIVE"
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SingleStudentEnrollRequest(BaseModel):
+    roll_number: str = Field(..., min_length=1, max_length=50)
+    name: str = Field(..., min_length=1, max_length=255)
+    email: str = Field(..., min_length=3, max_length=255)
+
+    @field_validator("roll_number")
+    @classmethod
+    def validate_roll(cls, v: str) -> str:
+        s = v.strip().upper()
+        if not s:
+            raise ValueError("Roll number cannot be empty")
+        return s
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        s = v.strip()
+        if not s:
+            raise ValueError("Name cannot be empty")
+        return s
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        s = v.strip().lower()
+        if "@" not in s or "." not in s:
+            raise ValueError("Invalid email format")
+        return s
+
+
 class CourseCreate(BaseModel):
     code: str = Field(..., min_length=1, max_length=50)
     name: str = Field(..., min_length=1, max_length=255)
