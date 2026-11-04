@@ -21,6 +21,7 @@ dependencies = [
     "python-multipart>=0.0.32",
     "pymupdf>=2.0",
     "litellm>=1.30.0",
+    "openpyxl>=3.1.2",
 ]
 
 [project.optional-dependencies]

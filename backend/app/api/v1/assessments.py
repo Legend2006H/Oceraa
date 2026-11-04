@@ -1,8 +1,10 @@
 import io
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import List
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -25,6 +27,7 @@ from app.schemas.assessment import (
 from app.schemas.booklet import AssessmentTriageResponse
 from app.schemas.intake import ScanUploadResponse
 from app.services.intake_service import validate_pdf_preflight
+from app.services.nba_export_service import generate_nba_export_bytes
 from app.services.segmentation_service import run_segmentation_task
 
 router = APIRouter()
@@ -539,6 +542,131 @@ def finalize_batch(
         total_booklets=len(booklets),
         finalized_at=now,
         message=f"Assessment batch finalized successfully. All {len(booklets)} booklet(s) approved and status transitioned to REVIEW_READY.",
+    )
+
+
+@router.get(
+    "/{id}/export-nba",
+    status_code=status.HTTP_200_OK,
+    summary="Export NBA / NAAC Course Outcome attainment spreadsheet",
+)
+@router.get(
+    "/{id}/export-nba/",
+    status_code=status.HTTP_200_OK,
+    include_in_schema=False,
+)
+def export_nba(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Export NBA/NAAC Course Outcome (CO) attainment matrix as a formatted Excel spreadsheet.
+    Strictly restricted to assigned course instructor and institution admin.
+    """
+    # 1. RBAC check for allowed roles (reject students with 403)
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if user_role not in (UserRole.TEACHER.value, UserRole.INSTITUTION_ADMIN.value):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: insufficient role permissions",
+        )
+
+    # 2. Fetch assessment with course and questions
+    assessment = (
+        db.query(Assessment)
+        .options(
+            selectinload(Assessment.course).selectinload(Course.institution),
+            selectinload(Assessment.questions),
+        )
+        .filter(Assessment.id == id)
+        .first()
+    )
+    if not assessment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found",
+        )
+
+    # 3. Multi-tenant boundary check
+    if assessment.course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # 4. Ownership check: assigned instructor or institution admin
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and assessment.course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can export NBA attainment data",
+        )
+
+    # 5. Assessment questions check
+    if not assessment.questions:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Assessment has no questions defined",
+        )
+
+    # 6. Fetch booklets and approved marks
+    booklets = (
+        db.query(Booklet)
+        .options(
+            selectinload(Booklet.student),
+            selectinload(Booklet.approved_marks),
+        )
+        .filter(Booklet.assessment_id == assessment.id)
+        .order_by(Booklet.created_at)
+        .all()
+    )
+
+    evaluated_booklets = [
+        b
+        for b in booklets
+        if b.triage_status == TriageStatus.EVALUATED.value or len(b.approved_marks) > 0
+    ]
+
+    # 7. Generate Excel bytes
+    inst_name = (
+        assessment.course.institution.name
+        if (assessment.course and assessment.course.institution)
+        else "Institution"
+    )
+    c_code = assessment.course.code if assessment.course else "COURSE"
+    c_name = assessment.course.name if assessment.course else "Course"
+
+    excel_bytes = generate_nba_export_bytes(
+        institution_name=inst_name,
+        course_code=c_code,
+        course_name=c_name,
+        assessment_title=assessment.title,
+        assessment_total_marks=float(assessment.total_marks),
+        questions=sorted(assessment.questions, key=lambda q: q.question_number),
+        evaluated_booklets=evaluated_booklets,
+    )
+
+    # 8. Sanitize filename for Content-Disposition header
+    safe_code = re.sub(r"[^a-zA-Z0-9\-]", "_", c_code.strip())
+    safe_title = re.sub(r"[^a-zA-Z0-9\-]", "_", assessment.title.strip())
+    safe_code = re.sub(r"_+", "_", safe_code).strip("_") or "COURSE"
+    safe_title = re.sub(r"_+", "_", safe_title).strip("_") or "Assessment"
+    filename = f"{safe_code}_{safe_title}_NBA_Attainment.xlsx"
+
+    headers = {
+        "Content-Disposition": f'attachment; filename="{filename}"'
+    }
+    return StreamingResponse(
+        io.BytesIO(excel_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers=headers,
     )
 
 
