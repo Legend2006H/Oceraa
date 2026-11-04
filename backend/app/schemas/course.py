@@ -61,3 +61,64 @@ class RosterImportResult(BaseModel):
     enrolled_count: int
     status: str = "success"
     errors: Optional[List[RosterRowError]] = None
+
+
+class ERPStudentPayload(BaseModel):
+    roll_number: Optional[str] = None
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+
+    # Alternative ERP provider field mappings
+    registration_no: Optional[str] = None
+    student_name: Optional[str] = None
+    email_id: Optional[str] = None
+    prn: Optional[str] = None
+    name: Optional[str] = None
+    usn: Optional[str] = None
+
+    model_config = ConfigDict(extra="allow")
+
+    @field_validator("roll_number", mode="before")
+    @classmethod
+    def strip_roll_number(cls, v: Optional[str]) -> Optional[str]:
+        if isinstance(v, str):
+            stripped = v.strip()
+            return stripped or None
+        return v
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def strip_full_name(cls, v: Optional[str]) -> Optional[str]:
+        if isinstance(v, str):
+            stripped = v.strip()
+            return stripped or None
+        return v
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def strip_email(cls, v: Optional[str]) -> Optional[str]:
+        if isinstance(v, str):
+            stripped = v.strip().lower()
+            return stripped or None
+        return v
+
+
+class ERPSyncRequest(BaseModel):
+    provider: Optional[str] = "generic"
+    source_type: Optional[str] = None
+    students: Optional[List[ERPStudentPayload]] = None
+    csv_data: Optional[str] = None
+    count: Optional[int] = None
+
+    model_config = ConfigDict(extra="allow")
+
+
+class ERPSyncResult(BaseModel):
+    synced_count: int
+    enrolled_count: int
+    updated_count: int
+    status: str = "success"
+    message: Optional[str] = None
+    errors: Optional[List[RosterRowError]] = None
+
+    model_config = ConfigDict(from_attributes=True)

@@ -1,6 +1,6 @@
 import uuid
-from typing import List
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from typing import List, Optional, Union
+from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -13,9 +13,13 @@ from app.schemas.assessment import AssessmentRead
 from app.schemas.course import (
     CourseCreate,
     CourseRead,
+    ERPStudentPayload,
+    ERPSyncRequest,
+    ERPSyncResult,
     RosterImportResult,
     RosterRowError,
 )
+from app.services.erp_service import ERPSyncService
 from app.services.roster_parser import parse_and_validate_roster_csv
 
 router = APIRouter()
@@ -361,6 +365,66 @@ async def import_course_roster_csv(
         imported_count=imported_count,
         enrolled_count=enrolled_count,
         status="success",
+    )
+
+
+@router.post(
+    "/{id}/sync-erp",
+    response_model=ERPSyncResult,
+    status_code=status.HTTP_200_OK,
+)
+@router.post(
+    "/{id}/sync-erp/",
+    response_model=ERPSyncResult,
+    status_code=status.HTTP_200_OK,
+    include_in_schema=False,
+)
+def sync_course_erp(
+    id: uuid.UUID,
+    payload: Optional[Union[ERPSyncRequest, List[ERPStudentPayload]]] = Body(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.TEACHER, UserRole.INSTITUTION_ADMIN)
+    ),
+):
+    course = db.query(Course).filter(Course.id == id).first()
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found",
+        )
+
+    if str(course.institution_id) != str(current_user.institution_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and str(course.instructor_id) != str(current_user.id)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can sync ERP roster",
+        )
+
+    if payload is None:
+        request_obj = ERPSyncRequest()
+    elif isinstance(payload, list):
+        request_obj = ERPSyncRequest(students=payload)
+    else:
+        request_obj = payload
+
+    return ERPSyncService.sync_course_roster(
+        db=db,
+        course=course,
+        request=request_obj,
     )
 
 
