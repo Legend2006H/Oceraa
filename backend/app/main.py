@@ -10,6 +10,7 @@ from app.api.v1.jobs import router as jobs_router
 from app.api.v1.booklets import router as booklets_router
 from app.api.v1.student import router as student_router
 from app.api.v1.inquiries import router as inquiries_router
+from app.api.v1.intake import router as intake_router
 
 
 @asynccontextmanager
@@ -45,6 +46,7 @@ app.include_router(jobs_router, prefix="/api/v1/jobs", tags=["jobs"])
 app.include_router(booklets_router, prefix="/api/v1/booklets", tags=["booklets"])
 app.include_router(student_router, prefix="/api/v1/student", tags=["student"])
 app.include_router(inquiries_router, prefix="/api/v1", tags=["inquiries"])
+app.include_router(intake_router, prefix="/api/v1/intake", tags=["intake"])
 
 
 @app.get("/")
