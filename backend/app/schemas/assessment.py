@@ -185,3 +185,14 @@ class AssessmentBatchFinalizeResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+class AssessmentReportDeliveryResponse(BaseModel):
+    job_id: uuid.UUID
+    status: str
+    assessment_id: uuid.UUID
+    total_recipients: int
+    message: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+

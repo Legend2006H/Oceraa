@@ -22,6 +22,7 @@ from app.schemas.assessment import (
     AssessmentBatchFinalizeResponse,
     AssessmentCreate,
     AssessmentRead,
+    AssessmentReportDeliveryResponse,
     BloomsLevel,
     CourseOutcomeTag,
 )
@@ -30,6 +31,7 @@ from app.schemas.intake import ScanUploadResponse
 from app.services.analytics_service import compute_assessment_analytics
 from app.services.intake_service import validate_pdf_preflight
 from app.services.nba_export_service import generate_nba_export_bytes
+from app.services.report_delivery_service import run_report_delivery_task
 from app.services.segmentation_service import run_segmentation_task
 
 router = APIRouter()
@@ -669,6 +671,160 @@ def export_nba(
         io.BytesIO(excel_bytes),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers=headers,
+    )
+
+
+@router.post(
+    "/{id}/send-reports",
+    response_model=AssessmentReportDeliveryResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Asynchronously dispatch student scorecard PDF reports via email",
+)
+@router.post(
+    "/{id}/send-reports/",
+    response_model=AssessmentReportDeliveryResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    include_in_schema=False,
+)
+def send_reports(
+    id: uuid.UUID,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Asynchronously generate and deliver student scorecard summary PDFs via PyMuPDF:
+    - Restrict report dispatch strictly to assigned course instructors and institution admins.
+    - Enforce institutional multi-tenant scoping.
+    - Validate assessment status: must be REVIEW_READY or PUBLISHED.
+    - Automatically transition REVIEW_READY assessments to PUBLISHED and record published_at timestamp.
+    - Validate assessment has questions and booklets.
+    - Deliver reports asynchronously via FastAPI BackgroundTasks with tracking in job_tracker.
+    """
+    # 1. RBAC check for allowed roles (reject students with 403)
+    user_role = (
+        current_user.role.value
+        if isinstance(current_user.role, UserRole)
+        else str(current_user.role)
+    )
+    if user_role not in (UserRole.TEACHER.value, UserRole.INSTITUTION_ADMIN.value):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: insufficient role permissions",
+        )
+
+    # 2. Fetch assessment with course and questions
+    assessment = (
+        db.query(Assessment)
+        .options(
+            selectinload(Assessment.course),
+            selectinload(Assessment.questions),
+        )
+        .filter(Assessment.id == id)
+        .first()
+    )
+    if not assessment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment not found",
+        )
+
+    # 3. Multi-tenant boundary check
+    if assessment.course.institution_id != current_user.institution_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access forbidden",
+        )
+
+    # 4. Ownership check: assigned instructor or institution admin
+    if (
+        user_role != UserRole.INSTITUTION_ADMIN.value
+        and assessment.course.instructor_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assigned course instructor or institution admin can dispatch assessment reports",
+        )
+
+    # 5. Assessment status check (must be REVIEW_READY or PUBLISHED)
+    if assessment.status not in (
+        AssessmentStatus.REVIEW_READY.value,
+        AssessmentStatus.PUBLISHED.value,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot send reports for assessment in '{assessment.status}' status (must be REVIEW_READY or PUBLISHED)",
+        )
+
+    # 6. Questions defined check
+    if not assessment.questions:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Assessment has no questions defined",
+        )
+
+    # 7. Booklets check
+    booklets_count = (
+        db.query(Booklet)
+        .filter(Booklet.assessment_id == assessment.id)
+        .count()
+    )
+    if booklets_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Assessment has no booklets to deliver reports for",
+        )
+
+    # 8. Transition REVIEW_READY to PUBLISHED and record published_at
+    now = datetime.now(timezone.utc)
+    if assessment.status == AssessmentStatus.REVIEW_READY.value:
+        assessment.status = AssessmentStatus.PUBLISHED.value
+        assessment.published_at = now
+        db.add(assessment)
+        db.commit()
+        db.refresh(assessment)
+    elif assessment.status == AssessmentStatus.PUBLISHED.value and assessment.published_at is None:
+        assessment.published_at = now
+        db.add(assessment)
+        db.commit()
+        db.refresh(assessment)
+
+    # 9. Count eligible recipients (filtered by tenant, evaluated status, active user, valid email)
+    eligible_recipients_count = (
+        db.query(Booklet)
+        .join(User, Booklet.student_id == User.id)
+        .filter(
+            Booklet.assessment_id == assessment.id,
+            Booklet.triage_status == TriageStatus.EVALUATED.value,
+            User.institution_id == assessment.course.institution_id,
+            User.is_active.is_(True),
+            User.email.isnot(None),
+            User.email != "",
+        )
+        .count()
+    )
+
+    # 10. Register job and dispatch background delivery task
+    job_id = uuid.uuid4()
+    job_tracker.register_job(
+        job_id=job_id,
+        metadata={
+            "assessment_id": str(assessment.id),
+            "type": "report_delivery",
+        },
+    )
+    background_tasks.add_task(
+        run_report_delivery_task,
+        job_id=job_id,
+        assessment_id=assessment.id,
+    )
+
+    return AssessmentReportDeliveryResponse(
+        job_id=job_id,
+        status="ACCEPTED",
+        assessment_id=assessment.id,
+        total_recipients=eligible_recipients_count,
+        message=f"Report delivery initiated for {eligible_recipients_count} recipient(s)",
     )
 
 
