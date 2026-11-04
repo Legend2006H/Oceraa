@@ -1,0 +1,43 @@
+- id: "8-1"
+  title: "Campus ERP Roster Sync Integration"
+  description: >-
+    Support automated student roster and course enrollment synchronization via standard
+    campus ERP connectors (e.g. CollPoll, MasterSoft, Contineo REST APIs/webhooks).
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    ERP synchronization service supporting CSV/JSON webhook ingestion and mock ERP client;
+    endpoints POST /api/v1/courses/{id}/sync-erp; tests in tests/test_erp_sync.py.
+
+- id: "8-2"
+  title: "On-Premise Air-Gapped Model Inference Engine"
+  description: >-
+    Enable offline model gateway provider for on-premise air-gapped campus GPU inference
+    (e.g., local vLLM / Ollama endpoint with Qwen2-VL) with zero external network egress.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Model gateway provider for local vLLM/Ollama OpenAI-compatible API; config switch
+    LOCAL_INFERENCE_ENDPOINT; fallback validation; tests in tests/test_local_inference.py.
+
+- id: "8-3"
+  title: "Mobile Camera Scanning Companion Workflow"
+  description: >-
+    Provide mobile-optimized camera capture and perspective-correction upload pipeline
+    for departmental lab technicians scanning individual answer booklets.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Upload endpoint POST /api/v1/intake/mobile-scan accepting multi-image multipart capture,
+    perspective rectification, and booklet assembly; tests in tests/test_mobile_scan.py.
+
+- id: "8-4"
+  title: "Automated Student Email Report Delivery with PDF Attachment"
+  description: >-
+    Automate scheduled batch delivery of finalized marksheet summary PDFs directly to
+    student college email addresses upon result publication.
+  spec_checkpoint: false
+  done_checkpoint: false
+  invoke_dev_with: >-
+    Background task to generate student scorecard summary PDF and email dispatch via
+    email service; endpoint POST /api/v1/assessments/{id}/send-reports; tests in tests/test_report_delivery.py.
